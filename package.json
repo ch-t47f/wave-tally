@@ -1,0 +1,18 @@
+{
+  "name": "wave-tally",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w web",
+    "build": "npm run build -w @wave-tally/core && npm run build -w web",
+    "test": "npm test -w @wave-tally/core",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "sample": "npm run sample -w @wave-tally/core --"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,36 @@
+export type Units = 'metric' | 'imperial';
+
+export const speedUnit = (u: Units) => (u === 'metric' ? 'km/h' : 'mph');
+export const toSpeed = (ms: number, u: Units) => ms * (u === 'metric' ? 3.6 : 2.236936);
+export const fromSpeed = (v: number, u: Units) => v / (u === 'metric' ? 3.6 : 2.236936);
+
+export function fmtSpeed(ms: number, u: Units): string {
+  return `${toSpeed(ms, u).toFixed(1)} ${speedUnit(u)}`;
+}
+
+export function fmtDistance(m: number, u: Units): string {
+  if (u === 'imperial') {
+    const ft = m * 3.28084;
+    return ft < 1000 ? `${Math.round(ft)} ft` : `${(m / 1609.344).toFixed(2)} mi`;
+  }
+  return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`;
+}
+
+export function fmtDuration(s: number): string {
+  const total = Math.round(s);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+  if (m > 0) return `${m}m ${String(sec).padStart(2, '0')}s`;
+  return `${sec}s`;
+}
+
+export const fmtClock = (t: number) =>
+  new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+export const fmtClockSec = (t: number) =>
+  new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+export const fmtDate = (t: number) =>
+  new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
