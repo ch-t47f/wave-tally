@@ -12,6 +12,11 @@ describe('parseStravaLink', () => {
     expect(parseStravaLink(link)).toEqual({ kind: 'activity', activityId: '1234567890' });
   });
 
+  it('reads a real 11-digit activity link and builds its export URL', () => {
+    expect(parseStravaLink('https://www.strava.com/activities/21157113600')).toEqual({ kind: 'activity', activityId: '21157113600' });
+    expect(stravaExportUrl('21157113600')).toBe('https://www.strava.com/activities/21157113600/export_tcx');
+  });
+
   it('flags mobile share links for resolving', () => {
     expect(parseStravaLink('https://strava.app.link/AbC123')).toEqual({ kind: 'short', url: 'https://strava.app.link/AbC123' });
   });
