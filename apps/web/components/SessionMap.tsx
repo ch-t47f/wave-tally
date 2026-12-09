@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import type { SessionAnalysis } from '@wave-tally/core';
 import type { LatLngBoundsExpression, LatLngTuple } from 'leaflet';
 import { useEffect, useMemo } from 'react';
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { CircleMarker, LayersControl, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import { useVizColors } from '@/lib/colors';
 import { fmtDistance, fmtDuration, type Units } from '@/lib/format';
 
@@ -18,7 +18,7 @@ interface Props {
 function FitBounds({ bounds }: { bounds: LatLngBoundsExpression }) {
   const map = useMap();
   useEffect(() => {
-    map.fitBounds(bounds, { padding: [24, 24], maxZoom: 18 });
+    map.fitBounds(bounds, { padding: [24, 24], maxZoom: 19 });
   }, [map, bounds]);
   return null;
 }
@@ -44,20 +44,42 @@ export default function SessionMap({ analysis, units, selected, onSelect }: Prop
 
   return (
     <MapContainer center={track[0] ?? [0, 0]} zoom={16} className="h-[26rem] w-full rounded-xl border border-border" scrollWheelZoom>
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        maxZoom={19}
-      />
+      <LayersControl position="topright">
+        <LayersControl.BaseLayer checked name="Satellite">
+          <TileLayer
+            attribution="Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+            maxNativeZoom={18}
+            maxZoom={20}
+          />
+        </LayersControl.BaseLayer>
+        <LayersControl.BaseLayer name="Map">
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            maxNativeZoom={19}
+            maxZoom={20}
+          />
+        </LayersControl.BaseLayer>
+      </LayersControl>
       <FitBounds bounds={bounds} />
-      <Polyline positions={track} pathOptions={{ color: MAP.track, weight: 2, opacity: 0.6 }} />
+      {/* Light track and white-cased waves so lines stay readable on dark satellite imagery. */}
+      <Polyline positions={track} pathOptions={{ color: '#ffffff', weight: 1.5, opacity: 0.7 }} />
+      {waveLines.map(({ wave, line }) => (
+        <Polyline
+          key={`c${wave.index}`}
+          positions={line}
+          interactive={false}
+          pathOptions={{ color: '#ffffff', weight: wave.index === selected ? 10 : 7, opacity: 0.9 }}
+        />
+      ))}
       {waveLines.map(({ wave, line }) => {
         const isSel = wave.index === selected;
         return (
           <Polyline
             key={wave.index}
             positions={line}
-            pathOptions={{ color: isSel ? MAP.selected : MAP.wave, weight: isSel ? 7 : 4, opacity: 0.95 }}
+            pathOptions={{ color: isSel ? MAP.selected : MAP.wave, weight: isSel ? 7 : 4, opacity: 1 }}
             eventHandlers={{ click: () => onSelect(isSel ? null : wave.index) }}
           >
             <Tooltip sticky>

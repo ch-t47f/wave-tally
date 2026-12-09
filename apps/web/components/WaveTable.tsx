@@ -62,13 +62,13 @@ export default function WaveTable({ analysis, units, selected, onSelect }: Props
                 className={`cursor-pointer border-b border-border last:border-0 ${isSel ? 'bg-selected/15 shadow-[inset_3px_0_0_var(--viz-selected)]' : 'hover:bg-background'}`}
               >
                 <td className="px-3 py-2">
-                  <span className="font-medium">{w.index}</span>{' '}
-                  <span className="text-xs text-muted">{fmtClockSec(w.start)}</span>
+                  <span className="font-medium">{w.index}</span>
                   {badges(w).map((b) => (
                     <span key={String(b)} className="ml-1 rounded bg-background px-1.5 py-0.5 text-xs text-muted">
                       {b}
                     </span>
                   ))}
+                  <span className="block text-xs text-muted">{fmtClockSec(w.start)}</span>
                 </td>
                 <td className="px-3 py-2">{fmtDuration(w.durationS)}</td>
                 <td className="px-3 py-2">{fmtDistance(w.distanceM, units)}</td>
