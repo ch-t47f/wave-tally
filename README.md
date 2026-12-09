@@ -4,8 +4,14 @@ Analyse a surf session's GPS file (GPX or TCX): count the waves caught and show 
 a session summary, a map of every ride, a speed chart and a session timeline.
 
 Files are parsed and analysed **in the browser**; nothing is uploaded. Recent sessions are kept in
-the browser's IndexedDB. Strava link import is stubbed (`/api/strava` returns 501) until the
-Strava → TCX details are in.
+the browser's IndexedDB.
+
+**Strava links:** Strava only lets an activity's owner download its file, while logged in on
+strava.com. So the app turns a pasted activity link into an export link
+(`/activities/{id}/export_tcx`, or `export_gpx`) that opens in the user's own browser, and the
+downloaded file is dropped in as usual. Mobile share links (`strava.app.link/…`) are resolved by
+`POST /api/strava`, which only ever contacts Strava hosts. Fully automatic import needs Strava's
+API with OAuth (issue #6).
 
 ## Layout
 

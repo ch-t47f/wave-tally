@@ -11,6 +11,8 @@ export interface SessionMeta {
   start: number;
   waveCount: number;
   inWaterS: number;
+  /** Set when the file was imported from a Strava activity link. */
+  stravaActivityId?: string;
 }
 
 export interface StoredSession extends SessionMeta {
@@ -35,6 +37,7 @@ const toMeta = (s: StoredSession): SessionMeta => ({
   start: s.start,
   waveCount: s.waveCount,
   inWaterS: s.inWaterS,
+  stravaActivityId: s.stravaActivityId,
 });
 
 export async function saveSession(session: StoredSession): Promise<void> {

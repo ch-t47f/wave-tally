@@ -4,6 +4,7 @@ import { analyzeFile } from '@wave-tally/core';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { saveSession } from '@/lib/storage';
+import StravaImport from './StravaImport';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -13,8 +14,9 @@ export default function UploadDropzone() {
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stravaId, setStravaId] = useState<string | null>(null);
 
-  async function handleFile(file: File) {
+  async function handleFile(file: File, fromStrava = true) {
     setError(null);
     if (!/\.(gpx|tcx)$/i.test(file.name)) {
       setError('Please choose a .gpx or .tcx file.');
@@ -39,6 +41,7 @@ export default function UploadDropzone() {
         waveCount: analysis.summary.waveCount,
         inWaterS: analysis.summary.inWaterS,
         points: track.points,
+        stravaActivityId: (fromStrava && stravaId) || undefined,
       });
       router.push(`/session/${id}`);
     } catch (e) {
@@ -70,7 +73,9 @@ export default function UploadDropzone() {
           dragging ? 'border-wave bg-wave/10' : 'border-border bg-card hover:border-wave'
         }`}
       >
-        <p className="text-lg font-medium">{busy ? 'Analysing…' : 'Drop a GPX or TCX file here'}</p>
+        <p className="text-lg font-medium">
+          {busy ? 'Analysing…' : stravaId ? 'Drop the file you downloaded from Strava here' : 'Drop a GPX or TCX file here'}
+        </p>
         <p className="text-sm text-muted">or click to choose a file</p>
         <input
           ref={input}
@@ -84,6 +89,7 @@ export default function UploadDropzone() {
           }}
         />
       </div>
+      <StravaImport activityId={stravaId} onActivity={setStravaId} />
       <p className="text-sm text-muted">
         No file handy?{' '}
         <button
@@ -91,7 +97,7 @@ export default function UploadDropzone() {
           disabled={busy}
           onClick={async () => {
             const text = await fetch('/sample-session.gpx').then((r) => r.text());
-            void handleFile(new File([text], 'sample-session.gpx'));
+            void handleFile(new File([text], 'sample-session.gpx'), false);
           }}
         >
           Try a simulated sample session
@@ -102,17 +108,6 @@ export default function UploadDropzone() {
           {error}
         </p>
       )}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <label htmlFor="strava" className="text-sm text-muted">
-          Or paste a Strava activity link
-        </label>
-        <input
-          id="strava"
-          disabled
-          placeholder="https://www.strava.com/activities/…  (coming soon)"
-          className="flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm disabled:opacity-60"
-        />
-      </div>
     </section>
   );
 }

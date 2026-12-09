@@ -1,6 +1,6 @@
 'use client';
 
-import { analyzeTrack, type DetectOptions } from '@wave-tally/core';
+import { analyzeTrack, stravaActivityUrl, type DetectOptions } from '@wave-tally/core';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { use, useEffect, useMemo, useState } from 'react';
@@ -82,6 +82,14 @@ function SessionDetails({ session }: { session: StoredSession }) {
           <h1 className="text-2xl font-semibold tracking-tight">{session.name}</h1>
           <p className="text-sm text-muted">
             {fmtDate(analysis.summary.start)} · {fmtClock(analysis.summary.start)}–{fmtClock(analysis.summary.end)} · {session.filename}
+            {session.stravaActivityId && (
+              <>
+                {' · '}
+                <a href={stravaActivityUrl(session.stravaActivityId)} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+                  View on Strava
+                </a>
+              </>
+            )}
           </p>
         </div>
         <div role="group" aria-label="Units" className="flex overflow-hidden rounded-lg border border-border text-sm">
