@@ -6,12 +6,19 @@ a session summary, a map of every ride, a speed chart and a session timeline.
 Files are parsed and analysed **in the browser**; nothing is uploaded. Recent sessions are kept in
 the browser's IndexedDB.
 
-**Strava links:** Strava only lets an activity's owner download its file, while logged in on
-strava.com. So the app turns a pasted activity link into an export link
-(`/activities/{id}/export_tcx`, or `export_gpx`) that opens in the user's own browser, and the
-downloaded file is dropped in as usual. Mobile share links (`strava.app.link/…`) are resolved by
-`POST /api/strava`, which only ever contacts Strava hosts. Fully automatic import needs Strava's
-API with OAuth (issue #6).
+**Strava links:** paste an activity link. If you've connected Strava (once, via OAuth), the
+activity's GPS data is fetched in the background through the Strava API and analysed straight
+away. Tokens are kept only in an encrypted, httpOnly cookie in your browser; there are no
+accounts. Without a connection, or if the server has no Strava credentials, the app falls back
+to a one-click export link (`/activities/{id}/export_tcx`) you download and drop in. Mobile share
+links (`strava.app.link/…`) are resolved server-side, contacting only Strava hosts.
+
+### Strava setup
+
+1. Create an API app at https://www.strava.com/settings/api and set **Authorization Callback
+   Domain** to `localhost` (or your deployed domain).
+2. Copy `apps/web/.env.example` to `apps/web/.env.local` and fill in `STRAVA_CLIENT_ID`,
+   `STRAVA_CLIENT_SECRET` and `SESSION_SECRET` (`openssl rand -base64 32`).
 
 ## Layout
 

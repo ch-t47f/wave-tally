@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseStravaLink, resolveStravaShortLink, stravaExportUrl, type FetchLike } from '../src';
+import { parseStravaLink, resolveStravaShortLink, stravaExportUrl, stravaStreamsToPoints, type FetchLike } from '../src';
 
 describe('parseStravaLink', () => {
   it.each([
@@ -80,5 +80,21 @@ describe('relative redirects', () => {
       'https://strava.app.link/y': { status: 302, location: 'https://www.strava.com/activities/4242' },
     });
     expect(await resolveStravaShortLink('https://strava.app.link/x', fn)).toBe('4242');
+  });
+});
+
+describe('stravaStreamsToPoints', () => {
+  it('turns API streams into timestamped points', () => {
+    const pts = stravaStreamsToPoints('2026-11-05T15:11:32Z', {
+      time: { data: [0, 1, 3] },
+      latlng: { data: [[33.02, -117.28], [33.0201, -117.2801], [33.0203, -117.2803]] },
+      heartrate: { data: [100, 101, 102] },
+    });
+    expect(pts).toHaveLength(3);
+    expect(pts[2]).toEqual({ t: Date.parse('2026-11-05T15:11:35Z'), lat: 33.0203, lon: -117.2803, ele: undefined, hr: 102 });
+  });
+
+  it('explains activities without GPS', () => {
+    expect(() => stravaStreamsToPoints('2026-11-05T15:11:32Z', { time: { data: [0, 1] } })).toThrow(/no GPS data/);
   });
 });

@@ -6,7 +6,7 @@ export interface SessionMeta {
   id: string;
   name: string;
   filename: string;
-  format: TrackFormat;
+  format: TrackFormat | 'strava';
   createdAt: number;
   start: number;
   waveCount: number;

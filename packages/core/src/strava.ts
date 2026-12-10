@@ -1,3 +1,5 @@
+import type { TrackPoint } from './types';
+
 /**
  * Strava activity links. Strava files can only be downloaded by the activity's owner while
  * logged in to strava.com, so the app resolves the link to an activity id and sends the user's
@@ -124,4 +126,35 @@ function safeDecode(s: string): string {
   } catch {
     return s;
   }
+}
+
+/** The subset of Strava's `GET /activities/{id}/streams?key_by_type=true` response we use. */
+export interface StravaStreams {
+  time?: { data: number[] };
+  latlng?: { data: Array<[number, number]> };
+  altitude?: { data: number[] };
+  heartrate?: { data: number[] };
+}
+
+/**
+ * Convert Strava API streams into track points. `time` is seconds since the activity's
+ * `start_date` (ISO 8601, UTC). Points without a position are skipped.
+ */
+export function stravaStreamsToPoints(startDate: string, streams: StravaStreams): TrackPoint[] {
+  const start = Date.parse(startDate);
+  const time = streams.time?.data ?? [];
+  const latlng = streams.latlng?.data ?? [];
+  if (Number.isNaN(start)) throw new Error('Strava activity has no valid start time.');
+  if (time.length === 0 || latlng.length === 0) {
+    throw new Error('This Strava activity has no GPS data. It may have been recorded indoors or added manually.');
+  }
+  const points: TrackPoint[] = [];
+  const n = Math.min(time.length, latlng.length);
+  for (let i = 0; i < n; i++) {
+    const ll = latlng[i];
+    const s = time[i];
+    if (!ll || s === undefined) continue;
+    points.push({ t: start + s * 1000, lat: ll[0], lon: ll[1], ele: streams.altitude?.data[i], hr: streams.heartrate?.data[i] });
+  }
+  return points;
 }
