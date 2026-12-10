@@ -11,12 +11,13 @@ import { useUnits } from '@/lib/units';
 import DetectionSettings from './DetectionSettings';
 import SpeedChart from './SpeedChart';
 import SummaryCards from './SummaryCards';
+import TallyMarks, { TALLY_MAX } from './TallyMarks';
 import Timeline from './Timeline';
 import WaveTable from './WaveTable';
 
 const SessionMap = dynamic(() => import('./SessionMap'), {
   ssr: false,
-  loading: () => <div className="h-[26rem] w-full animate-pulse rounded-xl border border-border bg-card" />,
+  loading: () => <div className="tile h-[24rem] w-full lg:h-[30rem]" />,
 });
 
 export default function SessionView({ id }: { id: string }) {
@@ -27,13 +28,13 @@ export default function SessionView({ id }: { id: string }) {
     loadSession(id).then((s) => setSession(s ?? null), () => setSession(null));
   }, [id]);
 
-  if (session === undefined) return <p className="text-muted">Loading session…</p>;
+  if (session === undefined) return <p className="body text-ink-muted">Loading session…</p>;
   if (session === null) {
     return (
-      <div className="space-y-3">
-        <p>This session isn’t saved in this browser. Sessions are stored on the device you uploaded them from.</p>
-        <Link href="/" className="text-wave underline">
-          Upload a file
+      <div className="tile space-y-4 p-6">
+        <p className="body">This session isn’t saved in this browser. Sessions stay on the device you uploaded them from.</p>
+        <Link href="/#upload" className="btn btn-primary">
+          Upload session
         </Link>
       </div>
     );
@@ -72,51 +73,72 @@ function SessionDetails({ session }: { session: StoredSession }) {
   const select = (i: number | null) => setSelected(i);
   const sel = selected && selected <= analysis.waves.length ? selected : null;
 
+  const { summary } = analysis;
+  const best = summary.longestWaveByDistance;
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Link href="/" className="text-sm text-muted hover:text-foreground">
-            ← All sessions
-          </Link>
-          <h1 className="text-2xl font-semibold tracking-tight">{session.name}</h1>
-          <p className="text-sm text-muted">
-            {fmtDate(analysis.summary.start)} · {fmtClock(analysis.summary.start)}–{fmtClock(analysis.summary.end)} · {session.filename}
-            {session.stravaActivityId && (
-              <>
-                {' · '}
-                <a href={stravaActivityUrl(session.stravaActivityId)} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
-                  View on Strava
-                </a>
-              </>
-            )}
+    <div className="space-y-6">
+      <Link href="/" className="focus-ring body-s inline-block rounded-s font-semibold underline underline-offset-[3px]">
+        ← Sessions
+      </Link>
+
+      {/* Hero band: glass, session, date, giant wave count, tally. */}
+      <section className="on-glass rounded-m border-2 border-on-glass bg-glass p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="title truncate">{session.name}</h1>
+            <p className="mono mt-1">
+              {fmtDate(summary.start)} · {fmtClock(summary.start)}–{fmtClock(summary.end)}
+            </p>
+            <p className="body-s mt-1">
+              {session.filename}
+              {session.stravaActivityId && (
+                <>
+                  {' · '}
+                  <a href={stravaActivityUrl(session.stravaActivityId)} target="_blank" rel="noopener noreferrer" className="focus-ring font-semibold underline underline-offset-[3px]">
+                    View on Strava
+                  </a>
+                </>
+              )}
+            </p>
+          </div>
+          <div role="group" aria-label="Units" className="flex overflow-hidden rounded-m border-2 border-on-glass">
+            {(['metric', 'imperial'] as const).map((u) => (
+              <button
+                key={u}
+                onClick={() => setUnits(u)}
+                aria-pressed={units === u}
+                className={`focus-ring body-s min-h-11 px-3 font-semibold ${units === u ? 'bg-on-glass text-glass' : 'text-on-glass hover:bg-glass-strong'}`}
+              >
+                {u === 'metric' ? 'km/h · m' : 'mph · ft'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-4">
+          <p className="display-hero tabular" aria-label={`${summary.waveCount} waves`}>
+            {summary.waveCount}
+            <span className="ml-2 text-[0.45em]">{summary.waveCount === 1 ? 'wave' : 'waves'}</span>
           </p>
+          {summary.waveCount > 0 && summary.waveCount <= TALLY_MAX && (
+            <div className="pb-1" aria-hidden>
+              <TallyMarks key={summary.waveCount} count={summary.waveCount} size={48} highlight={best ? best - 1 : undefined} colour="var(--on-glass)" />
+            </div>
+          )}
         </div>
-        <div role="group" aria-label="Units" className="flex overflow-hidden rounded-lg border border-border text-sm">
-          {(['metric', 'imperial'] as const).map((u) => (
-            <button
-              key={u}
-              onClick={() => setUnits(u)}
-              aria-pressed={units === u}
-              className={`px-3 py-1.5 ${units === u ? 'bg-foreground text-background' : 'bg-card hover:bg-background'}`}
-            >
-              {u === 'metric' ? 'km/h · m' : 'mph · ft'}
-            </button>
-          ))}
-        </div>
-      </div>
+      </section>
 
       {analysis.warnings.length > 0 && (
-        <ul className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+        <ul className="tile body-s space-y-1 border-l-[6px] px-4 py-3">
           {analysis.warnings.map((w) => (
-            <li key={w}>⚠︎ {w}</li>
+            <li key={w}>{w}</li>
           ))}
         </ul>
       )}
 
       <SummaryCards analysis={analysis} units={units} />
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <SessionMap analysis={analysis} units={units} selected={sel} onSelect={select} />
         <WaveTable analysis={analysis} units={units} selected={sel} onSelect={select} />
       </div>

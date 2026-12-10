@@ -1,10 +1,10 @@
 'use client';
 
-import { analyzeFile } from '@wave-tally/core';
+import { analyzeTrack, parseTrack, type TrackPoint } from '@wave-tally/core';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { saveSession } from '@/lib/storage';
-import StravaImport from './StravaImport';
+import { saveSession, type SessionMeta } from '@/lib/storage';
+import StravaImport, { type StravaActivityData } from './StravaImport';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -19,39 +19,61 @@ export default function UploadDropzone() {
   async function handleFile(file: File, fromStrava = true) {
     setError(null);
     if (!/\.(gpx|tcx)$/i.test(file.name)) {
-      setError('Please choose a .gpx or .tcx file.');
+      setError('Try a .gpx or .tcx file.');
       return;
     }
     if (file.size > MAX_BYTES) {
-      setError('That file is too large (over 50 MB).');
+      setError('It’s over 50 MB, which is bigger than any surf session should be.');
       return;
     }
     setBusy(true);
     try {
-      const text = await file.text();
-      const { track, analysis } = analyzeFile(text, file.name);
-      const id = crypto.randomUUID();
-      await saveSession({
-        id,
+      const track = parseTrack(await file.text(), file.name);
+      await saveAndOpen({
+        points: track.points,
         name: track.name?.trim() || file.name.replace(/\.(gpx|tcx)$/i, ''),
         filename: file.name,
         format: track.format,
-        createdAt: Date.now(),
-        start: analysis.summary.start,
-        waveCount: analysis.summary.waveCount,
-        inWaterS: analysis.summary.inWaterS,
-        points: track.points,
         stravaActivityId: (fromStrava && stravaId) || undefined,
       });
-      router.push(`/session/${id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not read that file.');
       setBusy(false);
     }
   }
 
+  async function saveAndOpen(s: {
+    points: TrackPoint[];
+    name: string;
+    filename: string;
+    format: SessionMeta['format'];
+    stravaActivityId?: string;
+  }) {
+    const analysis = analyzeTrack(s.points);
+    const id = crypto.randomUUID();
+    await saveSession({
+      id,
+      ...s,
+      createdAt: Date.now(),
+      start: analysis.summary.start,
+      waveCount: analysis.summary.waveCount,
+      inWaterS: analysis.summary.inWaterS,
+    });
+    router.push(`/session/${id}`);
+  }
+
+  async function importFromStrava(a: StravaActivityData) {
+    await saveAndOpen({
+      points: a.points,
+      name: a.name?.trim() || `Strava activity ${a.activityId}`,
+      filename: `Strava activity ${a.activityId}`,
+      format: 'strava',
+      stravaActivityId: a.activityId,
+    });
+  }
+
   return (
-    <section className="space-y-4">
+    <section id="upload" className="scroll-mt-24 space-y-4">
       <div
         role="button"
         tabIndex={0}
@@ -69,14 +91,15 @@ export default function UploadDropzone() {
           const f = e.dataTransfer.files[0];
           if (f) void handleFile(f);
         }}
-        className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-14 text-center transition-colors ${
-          dragging ? 'border-wave bg-wave/10' : 'border-border bg-card hover:border-wave'
+        className={`focus-ring flex cursor-pointer flex-col items-center justify-center gap-3 rounded-m border-2 border-dashed border-line px-6 py-12 text-center ${
+          dragging ? 'bg-glass' : 'bg-paper hover:bg-surface'
         }`}
       >
-        <p className="text-lg font-medium">
-          {busy ? 'Analysing…' : stravaId ? 'Drop the file you downloaded from Strava here' : 'Drop a GPX or TCX file here'}
+        <p className="title">
+          {busy ? 'Reading your session…' : stravaId ? 'Drop the file you downloaded from Strava' : 'Drop a GPX or TCX file here'}
         </p>
-        <p className="text-sm text-muted">or click to choose a file</p>
+        <span className="btn btn-secondary pointer-events-none">Choose a file</span>
+        <p className="body-s text-ink-muted">GPX or TCX from your watch, Strava or Garmin Connect</p>
         <input
           ref={input}
           type="file"
@@ -89,11 +112,16 @@ export default function UploadDropzone() {
           }}
         />
       </div>
-      <StravaImport activityId={stravaId} onActivity={setStravaId} />
-      <p className="text-sm text-muted">
+      {error && (
+        <p role="alert" className="tile body-s border-l-[6px] px-4 py-3">
+          <span className="font-semibold">Couldn’t read that file.</span> {error}
+        </p>
+      )}
+      <StravaImport activityId={stravaId} onActivity={setStravaId} onImport={importFromStrava} />
+      <p className="body-s text-ink-muted">
         No file handy?{' '}
         <button
-          className="text-wave underline disabled:opacity-60"
+          className="focus-ring font-semibold text-ink underline underline-offset-[3px] disabled:opacity-50"
           disabled={busy}
           onClick={async () => {
             const text = await fetch('/sample-session.gpx').then((r) => r.text());
@@ -103,11 +131,6 @@ export default function UploadDropzone() {
           Try a simulated sample session
         </button>
       </p>
-      {error && (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
-          {error}
-        </p>
-      )}
     </section>
   );
 }

@@ -1,52 +1,240 @@
 @import "tailwindcss";
+/* Wave Tally design tokens, copied from the private design system repo by `npm run sync-design`. */
+@import "./tokens.css";
 
+/* Fonts are self-hosted by next/font (see layout.tsx); point the token font stacks at them. */
 :root {
-  --background: #f7f8fa;
-  --foreground: #191919;
-  --card: #ffffff;
-  --muted: #666666;
-  --border: #e3e5e8;
-  --viz-wave: #257de0;
-  --viz-selected: #f47230;
-  --viz-track: #6b6b6b;
-  --viz-water: #e8f1fc;
-  --viz-grid: #ececec;
-  --viz-axis: #666666;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #111213;
-    --foreground: #efefef;
-    --card: #191919;
-    --muted: #9c9c9c;
-    --border: #2c2d2f;
-    --viz-wave: #338ced;
-    --viz-selected: #e76624;
-    --viz-track: #9c9c9c;
-    --viz-water: #17263a;
-    --viz-grid: #2a2a2a;
-    --viz-axis: #9c9c9c;
-  }
+  --font-display: var(--font-londrina), "Arial Black", Impact, sans-serif;
+  --font-sans: var(--font-dm-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, Menlo, monospace;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-muted: var(--muted);
-  --color-border: var(--border);
-  --color-wave: var(--viz-wave);
-  --color-selected: var(--viz-selected);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-foam: var(--foam);
+  --color-surface: var(--surface);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-on-glass: var(--on-glass);
+  --color-line: var(--line);
+  --color-hairline: var(--hairline);
+  --color-signal: var(--signal);
+  --color-signal-text: var(--signal-text);
+  --color-on-signal: var(--on-signal);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --radius-s: var(--radius-s);
+  --radius-m: var(--radius-m);
+  --shadow-print: var(--shadow-print);
+}
+
+html {
+  color-scheme: light;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--foam);
+  color: var(--ink);
+  font-family: var(--font-sans);
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Display type is always caps (brand rule). */
+.display-xl,
+.display-l,
+.display-m,
+.display-s {
+  text-transform: uppercase;
+}
+
+/* Hero count: display-xl on desktop, display-l on phone. */
+.display-hero {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 56px;
+  line-height: 0.92;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+@media (min-width: 640px) {
+  .display-hero {
+    font-size: 88px;
+    line-height: 0.9;
+  }
+}
+
+/* --- Print surfaces --- */
+.tile {
+  background: var(--paper);
+  border: var(--stroke-print) solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+/* --- Buttons: primary (ink + block shadow), secondary (outlined paper), ghost (underlined) --- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 10px 18px;
+  font: 600 15px/1.2 var(--font-sans);
+  border: var(--stroke-print) solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  text-decoration: none;
+}
+@media (min-width: 640px) {
+  .btn {
+    min-height: 44px;
+  }
+}
+.btn-primary {
+  background: var(--ink);
+  color: var(--foam);
+  border-color: var(--ink);
+  box-shadow: var(--shadow-print);
+}
+.btn-primary:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+.btn-secondary {
+  background: var(--paper);
+  color: var(--ink);
+}
+.btn-ghost {
+  background: none;
+  color: var(--ink);
+  border-color: transparent;
+  padding-inline: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn:focus-visible,
+.focus-ring:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Glass is light green in both themes, so everything on it stays dark ink (on-glass). */
+.on-glass {
+  color: var(--on-glass);
+  --focus: var(--on-glass);
+}
+.on-glass .btn-primary {
+  background: var(--on-glass);
+  border-color: var(--on-glass);
+  color: var(--glass);
+}
+
+/* --- Badges --- */
+.badge {
+  display: inline-block;
+  font: 600 12px/16px var(--font-sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: var(--radius-s);
+}
+.badge-signal {
+  background: var(--signal);
+  color: var(--on-signal);
+}
+.badge-ink {
+  background: var(--ink);
+  color: var(--foam);
+}
+.badge-outline {
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--stroke-print) solid var(--line);
+  padding: 1px 6px;
+}
+
+/* Tally strokes stamp in one by one (60 ms each); reduced motion shows the final state. */
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.tally-stroke {
+  animation: stamp 90ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tally-stroke {
+    animation: none;
+  }
+}
+
+/* Street map: basemap desaturated toward foam (RideTrack rules). Satellite stays true colour. */
+.basemap-street {
+  filter: grayscale(0.85) sepia(0.15) hue-rotate(80deg) brightness(1.06) contrast(0.92);
+}
+
+/* --- Leaflet chrome in print style --- */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--surface);
+}
+.leaflet-tooltip.wt-tooltip {
+  font: 500 13px/18px var(--font-mono);
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--stroke-print) solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: none;
+  padding: 2px 6px;
+}
+.leaflet-tooltip.wt-tooltip::before {
+  display: none;
+}
+.leaflet-container .leaflet-bar,
+.leaflet-container .leaflet-control-layers {
+  border: var(--stroke-print) solid var(--line) !important;
+  border-radius: var(--radius-m) !important;
+  box-shadow: none !important;
+}
+.leaflet-container .leaflet-bar a,
+.leaflet-container .leaflet-control-layers {
+  background-color: var(--paper);
+  color: var(--ink);
+}
+.leaflet-container .leaflet-bar a {
+  border-bottom-color: var(--line);
+}
+.leaflet-container .leaflet-bar a:hover {
+  background-color: var(--surface);
+}
+.leaflet-container .leaflet-control-layers-toggle {
+  filter: var(--layers-icon-filter, none);
+}
+[data-theme="dark"] {
+  --layers-icon-filter: invert(1);
+}
+.leaflet-container .leaflet-control-layers-expanded {
+  font: 400 14px/20px var(--font-sans);
+  padding: 8px 12px;
+}
+.leaflet-container .leaflet-control-attribution {
+  font: 500 10px/14px var(--font-mono);
+  background: color-mix(in srgb, var(--paper) 85%, transparent);
+  color: var(--ink-muted);
+}
+.leaflet-container .leaflet-control-attribution a {
+  color: var(--ink);
 }

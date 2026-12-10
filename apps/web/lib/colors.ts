@@ -1,28 +1,20 @@
-'use client';
-
-import { useSyncExternalStore } from 'react';
-
 /**
- * Chart/map colours, validated with the dataviz palette checker in light and dark mode:
- * wave = categorical slot 1 (blue), selected = slot 2 (orange). Selection is also shown by a
- * thicker stroke and the highlighted table row, so it never relies on colour alone.
- * Literal values (not CSS variables) because SVG attributes and Leaflet need them.
+ * Design-token colours for SVG (charts) and Leaflet paths. CSS variables work in SVG
+ * presentation attributes, so these follow light/dark automatically.
+ * `casing` is `on-signal` (always the dark ink): the casing that carries a wax-yellow line.
  */
-const LIGHT = { wave: '#257de0', selected: '#f47230', track: '#6b6b6b', grid: '#ececec', axis: '#666666', water: '#e8f1fc', surface: '#ffffff' };
-const DARK = { wave: '#338ced', selected: '#e76624', track: '#9c9c9c', grid: '#2a2a2a', axis: '#9c9c9c', water: '#17263a', surface: '#191919' };
-export type VizColors = typeof LIGHT;
-
-const query = '(prefers-color-scheme: dark)';
-
-export function useVizColors(): VizColors {
-  const dark = useSyncExternalStore(
-    (cb) => {
-      const m = window.matchMedia(query);
-      m.addEventListener('change', cb);
-      return () => m.removeEventListener('change', cb);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
-  return dark ? DARK : LIGHT;
-}
+export const T = {
+  glass: 'var(--glass)',
+  glassStrong: 'var(--glass-strong)',
+  foam: 'var(--foam)',
+  surface: 'var(--surface)',
+  paper: 'var(--paper)',
+  ink: 'var(--ink)',
+  inkMuted: 'var(--ink-muted)',
+  line: 'var(--line)',
+  hairline: 'var(--hairline)',
+  signal: 'var(--signal)',
+  casing: 'var(--on-signal)',
+  /** Dark ink in both themes: for marks on grounds that stay light (glass, the street basemap). */
+  onGlass: 'var(--on-glass)',
+} as const;

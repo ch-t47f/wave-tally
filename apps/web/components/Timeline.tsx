@@ -1,7 +1,6 @@
 'use client';
 
 import type { SessionAnalysis } from '@wave-tally/core';
-import { useVizColors } from '@/lib/colors';
 import { fmtClock, fmtClockSec, fmtDuration } from '@/lib/format';
 
 interface Props {
@@ -10,56 +9,58 @@ interface Props {
   onSelect: (index: number | null) => void;
 }
 
+/** Land on paper, time in the water on glass, rides as ink strokes, the highlight in signal. */
 export default function Timeline({ analysis, selected, onSelect }: Props) {
-  const c = useVizColors();
   const { summary: s, waves } = analysis;
+  const highlight = selected ?? s.longestWaveByDistance ?? null;
   const span = Math.max(1, s.end - s.start);
   const pct = (t: number) => ((t - s.start) / span) * 100;
 
   return (
-    <figure className="rounded-xl border border-border bg-card p-4">
+    <figure className="tile p-4">
       <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-medium">Session timeline</span>
-        <span className="flex gap-3 text-xs text-muted">
+        <span className="display-s">Timeline</span>
+        <span className="body-s flex flex-wrap gap-4 text-ink-muted">
           <span className="flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 rounded-sm border border-border" style={{ background: c.surface }} /> On land
+            <span className="inline-block h-3 w-3 rounded-s border-2 border-line bg-paper" /> On land
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 rounded-sm" style={{ background: c.water }} /> In the water
+            <span className="inline-block h-3 w-3 rounded-s border-2 border-line bg-glass" /> In the water
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 rounded-sm" style={{ background: c.wave }} /> Wave
+            <span className="inline-block h-3 w-1.5 rounded-s bg-ink" /> Ride
           </span>
         </span>
       </figcaption>
-      <div className="relative h-10 overflow-hidden rounded-md border border-border" style={{ background: c.surface }}>
+      <div className="relative h-12 overflow-hidden rounded-m border-2 border-line bg-paper">
         <div
-          className="absolute inset-y-0"
-          style={{ left: `${pct(s.waterStart)}%`, width: `${pct(s.waterEnd) - pct(s.waterStart)}%`, background: c.water }}
+          className="absolute inset-y-0 bg-glass"
+          style={{ left: `${pct(s.waterStart)}%`, width: `${pct(s.waterEnd) - pct(s.waterStart)}%` }}
           title={`In the water ${fmtClock(s.waterStart)}–${fmtClock(s.waterEnd)} (${fmtDuration(s.inWaterS)})`}
         />
         {waves.map((w) => {
-          const isSel = w.index === selected;
+          const hi = w.index === highlight;
           return (
             <button
               key={w.index}
-              onClick={() => onSelect(isSel ? null : w.index)}
+              onClick={() => onSelect(w.index === selected ? null : w.index)}
               aria-label={`Wave ${w.index} at ${fmtClockSec(w.start)}, ${fmtDuration(w.durationS)}`}
               title={`Wave ${w.index} · ${fmtClockSec(w.start)} · ${fmtDuration(w.durationS)}`}
-              className="absolute rounded-sm"
+              className="focus-ring absolute rounded-s"
               style={{
                 left: `${pct(w.start)}%`,
-                width: `max(3px, ${pct(w.end) - pct(w.start)}%)`,
-                top: isSel ? 2 : 8,
-                bottom: isSel ? 2 : 8,
-                background: isSel ? c.selected : c.wave,
-                boxShadow: `0 0 0 1px ${c.surface}`,
+                width: `max(${hi ? 6 : 4}px, ${pct(w.end) - pct(w.start)}%)`,
+                top: hi ? 3 : 8,
+                bottom: hi ? 3 : 8,
+                background: hi ? 'var(--signal)' : 'var(--ink)',
+                boxShadow: hi ? '0 0 0 2px var(--on-signal)' : undefined,
+                zIndex: hi ? 1 : undefined,
               }}
             />
           );
         })}
       </div>
-      <div className="tabular mt-1 flex justify-between text-xs text-muted">
+      <div className="mono mt-1 flex justify-between text-ink-muted">
         <span>{fmtClock(s.start)}</span>
         <span>{fmtClock(s.end)}</span>
       </div>

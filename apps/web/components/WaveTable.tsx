@@ -4,14 +4,12 @@ import type { SessionAnalysis, Wave } from '@wave-tally/core';
 import { useState } from 'react';
 import { fmtClockSec, fmtDistance, fmtDuration, fmtSpeed, type Units } from '@/lib/format';
 
-type SortKey = 'index' | 'durationS' | 'distanceM' | 'maxSpeedMs' | 'avgSpeedMs';
+type SortKey = 'index' | 'distanceM' | 'maxSpeedMs';
 
-const COLUMNS: Array<{ key: SortKey; label: string }> = [
-  { key: 'index', label: 'Wave' },
-  { key: 'durationS', label: 'Duration' },
-  { key: 'distanceM', label: 'Distance' },
-  { key: 'maxSpeedMs', label: 'Top speed' },
-  { key: 'avgSpeedMs', label: 'Avg speed' },
+const SORTS: Array<{ key: SortKey; label: string }> = [
+  { key: 'index', label: 'Order' },
+  { key: 'distanceM', label: 'Longest' },
+  { key: 'maxSpeedMs', label: 'Fastest' },
 ];
 
 interface Props {
@@ -21,64 +19,66 @@ interface Props {
   onSelect: (index: number | null) => void;
 }
 
+/** Wave list in WaveRow style: rows separated by 2px rules, selected row on surface. */
 export default function WaveTable({ analysis, units, selected, onSelect }: Props) {
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'index', desc: false });
+  const [sort, setSort] = useState<SortKey>('index');
   const { waves, summary } = analysis;
 
   if (waves.length === 0) {
-    return <p className="rounded-xl border border-border bg-card p-4 text-muted">No waves detected. Try lowering the detection thresholds below.</p>;
+    return (
+      <div className="tile body p-4">
+        No waves found in this session. If you did catch some, try lowering the ride speed in detection settings below.
+      </div>
+    );
   }
 
-  const rows = [...waves].sort((a, b) => (a[sort.key] - b[sort.key]) * (sort.desc ? -1 : 1));
-  const badges = (w: Wave) =>
-    [w.index === summary.longestWaveByDistance && 'Longest', w.index === summary.fastestWave && 'Fastest'].filter(Boolean);
+  const rows = [...waves].sort((a, b) => (sort === 'index' ? a.index - b.index : b[sort] - a[sort]));
+  const badge = (w: Wave) =>
+    w.index === summary.longestWaveByDistance ? (
+      <span className="badge badge-signal">Best</span>
+    ) : w.index === summary.fastestWave ? (
+      <span className="badge badge-outline">Fastest</span>
+    ) : null;
 
   return (
-    <div className="max-h-[26rem] overflow-auto rounded-xl border border-border bg-card">
-      <table className="tabular w-full whitespace-nowrap text-sm">
-        <thead className="sticky top-0 bg-card text-left text-muted">
-          <tr className="border-b border-border">
-            {COLUMNS.map((c) => (
-              <th key={c.key} className="px-3 py-2 font-medium" aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
-                <button
-                  className="hover:text-foreground"
-                  onClick={() => setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : c.key !== 'index' }))}
-                >
-                  {c.label}
-                  {sort.key === c.key ? (sort.desc ? ' ↓' : ' ↑') : ''}
-                </button>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((w) => {
-            const isSel = w.index === selected;
-            return (
-              <tr
-                key={w.index}
+    <div className="tile flex max-h-[30rem] flex-col overflow-hidden">
+      <div className="flex items-center justify-between gap-3 border-b-2 border-line px-4 py-2">
+        <h2 className="display-s">{waves.length} {waves.length === 1 ? 'wave' : 'waves'}</h2>
+        <div role="group" aria-label="Sort waves" className="flex gap-1">
+          {SORTS.map((s) => (
+            <button
+              key={s.key}
+              onClick={() => setSort(s.key)}
+              aria-pressed={sort === s.key}
+              className={`focus-ring label rounded-s px-2 py-1 uppercase ${sort === s.key ? 'bg-ink text-foam' : 'text-ink-muted hover:text-ink'}`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ul className="overflow-auto">
+        {rows.map((w) => {
+          const isSel = w.index === selected;
+          return (
+            <li key={w.index} className="border-b-2 border-line last:border-b-0">
+              <button
                 onClick={() => onSelect(isSel ? null : w.index)}
-                aria-selected={isSel}
-                className={`cursor-pointer border-b border-border last:border-0 ${isSel ? 'bg-selected/15 shadow-[inset_3px_0_0_var(--viz-selected)]' : 'hover:bg-background'}`}
+                aria-pressed={isSel}
+                className={`focus-ring flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left ${isSel ? 'bg-surface' : 'hover:bg-surface'}`}
               >
-                <td className="px-3 py-2">
-                  <span className="font-medium">{w.index}</span>
-                  {badges(w).map((b) => (
-                    <span key={String(b)} className="ml-1 rounded bg-background px-1.5 py-0.5 text-xs text-muted">
-                      {b}
-                    </span>
-                  ))}
-                  <span className="block text-xs text-muted">{fmtClockSec(w.start)}</span>
-                </td>
-                <td className="px-3 py-2">{fmtDuration(w.durationS)}</td>
-                <td className="px-3 py-2">{fmtDistance(w.distanceM, units)}</td>
-                <td className="px-3 py-2">{fmtSpeed(w.maxSpeedMs, units)}</td>
-                <td className="px-3 py-2">{fmtSpeed(w.avgSpeedMs, units)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                <span className="display-s tabular w-9 shrink-0">{String(w.index).padStart(2, '0')}</span>
+                <span className="body-s min-w-0 flex-1">
+                  <span className="mono">{fmtClockSec(w.start)}</span> · {fmtDuration(w.durationS)}
+                </span>
+                <span className="body-s tabular w-16 text-right">{fmtDistance(w.distanceM, units)}</span>
+                <span className="body-s tabular w-20 text-right font-semibold">{fmtSpeed(w.maxSpeedMs, units)}</span>
+                <span className="flex w-16 justify-end">{badge(w)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

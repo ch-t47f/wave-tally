@@ -34,3 +34,28 @@ export const fmtClockSec = (t: number) =>
 
 export const fmtDate = (t: number) =>
   new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+/** [value, unit] for display type, where the unit is set smaller on the same baseline. */
+export function distanceParts(m: number, u: Units): [string, string] {
+  if (u === 'imperial') {
+    const ft = m * 3.28084;
+    return ft < 1000 ? [String(Math.round(ft)), 'ft'] : [(m / 1609.344).toFixed(2), 'mi'];
+  }
+  return m < 1000 ? [String(Math.round(m)), 'm'] : [(m / 1000).toFixed(2), 'km'];
+}
+
+export function speedParts(ms: number, u: Units): [string, string] {
+  return [toSpeed(ms, u).toFixed(1), speedUnit(u)];
+}
+
+/** Ride-length style: "15" s, or "2:05" for a minute or more. */
+export function secondsParts(s: number): [string, string] {
+  const t = Math.round(s);
+  return t < 60 ? [String(t), 's'] : [`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, 'min'];
+}
+
+/** Session-length style: "1:52" (h:mm), or "48" min under an hour. */
+export function hoursParts(s: number): [string, string] {
+  const m = Math.round(s / 60);
+  return m < 60 ? [String(m), 'min'] : [`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, 'h'];
+}

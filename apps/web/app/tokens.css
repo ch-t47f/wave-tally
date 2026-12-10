@@ -1,0 +1,62 @@
+/* Wave Tally — generated from tokens.json */
+:root, [data-theme="light"] {
+  --glass: #A8CBB7;
+  --glass-strong: #86B29A;
+  --foam: #E4EFE8;
+  --surface: #F2F7F4;
+  --paper: #FFFFFF;
+  --ink: #0F1A14;
+  --ink-muted: #3D5246;
+  --on-glass: #0F1A14;
+  --line: #0F1A14;
+  --hairline: #C4D8CC;
+  --signal: #F4D23C;
+  --signal-text: #7A5F00;
+  --on-signal: #0F1A14;
+  --focus: #0F1A14;
+  --shadow-print: 3px 3px 0 0 #0F1A14;
+}
+[data-theme="dark"] {
+  --glass: #A8CBB7;
+  --glass-strong: #86B29A;
+  --foam: #0F1A14;
+  --surface: #16241C;
+  --paper: #1D2E25;
+  --ink: #E4EFE8;
+  --ink-muted: #9BB5A6;
+  --on-glass: #0F1A14;
+  --line: #9BB5A6;
+  --hairline: #2C4236;
+  --signal: #F4D23C;
+  --signal-text: #F4D23C;
+  --on-signal: #0F1A14;
+  --focus: #E4EFE8;
+  --shadow-print: 3px 3px 0 0 #000000;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-s: 3px;
+  --radius-m: 4px;
+  --radius-l: 22%;
+  --stroke-thin: 1px;
+  --stroke-print: 2px;
+  --stroke-heavy: 3px;
+  --font-display: "Londrina Solid", "Arial Black", Impact, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, Menlo, monospace;
+}
+.display-xl { font-family: var(--font-display); font-size: 88px; line-height: 0.9; font-weight: 900; letter-spacing: 0.01em; }
+.display-l { font-family: var(--font-display); font-size: 56px; line-height: 0.92; font-weight: 900; letter-spacing: 0.01em; }
+.display-m { font-family: var(--font-display); font-size: 36px; line-height: 1; font-weight: 900; letter-spacing: 0.01em; }
+.display-s { font-family: var(--font-display); font-size: 22px; line-height: 1.1; font-weight: 900; letter-spacing: 0.03em; }
+.title { font-family: var(--font-sans); font-size: 18px; line-height: 26px; font-weight: 600; }
+.body { font-family: var(--font-sans); font-size: 16px; line-height: 24px; font-weight: 400; }
+.body-s { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em; }
+.mono { font-family: var(--font-mono); font-size: 13px; line-height: 18px; font-weight: 500; }
