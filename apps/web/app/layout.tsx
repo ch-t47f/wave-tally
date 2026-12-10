@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { DM_Mono, DM_Sans, Londrina_Solid } from 'next/font/google';
 import Image from 'next/image';
 import Link from 'next/link';
+import { SITE } from '@/lib/site';
 import './globals.css';
 
 const londrina = Londrina_Solid({ weight: ['900'], subsets: ['latin'], variable: '--font-londrina' });
@@ -47,6 +48,28 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+        <footer className="border-t-2 border-line bg-paper">
+          <div className="body-s mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-6 text-ink-muted sm:flex-row sm:items-center sm:px-6">
+            <p>
+              © {SITE.copyrightYear} {SITE.operator}. Your sessions stay in your browser.
+            </p>
+            <span className="flex-1" />
+            <nav aria-label="Site" className="flex flex-wrap gap-x-5 gap-y-2 font-semibold text-ink">
+              <Link href="/about" className="focus-ring hover:underline">
+                About
+              </Link>
+              <Link href="/privacy" className="focus-ring hover:underline">
+                Privacy
+              </Link>
+              <Link href="/terms" className="focus-ring hover:underline">
+                Terms
+              </Link>
+              <a href={SITE.repo} target="_blank" rel="noreferrer" className="focus-ring hover:underline">
+                GitHub
+              </a>
+            </nav>
+          </div>
+        </footer>
       </body>
     </html>
   );
