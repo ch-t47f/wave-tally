@@ -1,0 +1,883 @@
+/**
+ * Share images for Instagram, drawn on a canvas in the browser (nothing is uploaded).
+ * Follows the ShareCard rules in the design system: fixed light-theme colours (cards don't
+ * follow dark mode), flat exports, one wax-yellow highlight, Londrina caps for display type.
+ */
+import type { SessionAnalysis } from '@wave-tally/core';
+import {
+  distanceParts,
+  fmtClock,
+  fmtDate,
+  fmtDistance,
+  fmtDuration,
+  fmtSpeed,
+  hoursParts,
+  secondsParts,
+  speedParts,
+  type Units,
+} from './format';
+
+export type Template = 'tally' | 'stats' | 'track' | 'receipt' | 'check';
+export type Format = 'story' | 'post' | 'square';
+
+export const TEMPLATES: { id: Template; name: string; hint: string }[] = [
+  { id: 'tally', name: 'Tally', hint: 'Count, tally marks and your best ride' },
+  { id: 'stats', name: 'Stats', hint: 'Count and four key numbers' },
+  { id: 'track', name: 'Track', hint: 'Your whole session drawn out' },
+  { id: 'receipt', name: 'Receipt', hint: 'A till receipt with a line for every wave' },
+  { id: 'check', name: 'Guest check', hint: 'Your session as a restaurant bill' },
+];
+
+export const FORMATS: { id: Format; name: string; ratio: string; w: number; h: number }[] = [
+  { id: 'story', name: 'Story', ratio: '9:16', w: 1080, h: 1920 },
+  { id: 'post', name: 'Post', ratio: '4:5', w: 1080, h: 1350 },
+  { id: 'square', name: 'Square', ratio: '1:1', w: 1080, h: 1080 },
+];
+
+export const SHARE_URL = 'wavetally.the47thfloor.com';
+
+type XY = [number, number];
+
+export interface CardData {
+  title: string;
+  date: string;
+  count: number;
+  /** 0-based index of the best ride (longest by distance), if any. */
+  best?: number;
+  /** Whole session in local metres, screen orientation (x east, y south). */
+  track: XY[];
+  rides: XY[][];
+  bestLine?: string;
+  stats: { label: string; value: [string, string] }[];
+  /** For the bill templates: every wave, and session totals as display strings. */
+  waves: { n: number; time: string; dist: string }[];
+  startMs: number;
+  start: string;
+  end: string;
+  bill: {
+    longest: string;
+    longestN?: number;
+    topSpeed: string;
+    riding: string;
+    paddled: string;
+    inWater: string;
+    perHour: string;
+  };
+}
+
+export function cardData(a: SessionAnalysis, title: string, units: Units): CardData {
+  const { samples, waves, summary: s } = a;
+  const lat0 = samples[0]?.lat ?? 0;
+  const lon0 = samples[0]?.lon ?? 0;
+  const kx = Math.cos((lat0 * Math.PI) / 180) * 111_320;
+  const project = (i: number): XY => {
+    const p = samples[i]!;
+    return [(p.lon - lon0) * kx, -(p.lat - lat0) * 110_540];
+  };
+  const step = Math.max(1, Math.ceil(samples.length / 4000));
+  const track: XY[] = [];
+  // Only the time in the water: the walk to and from the car would shrink the surf zone.
+  for (let i = 0; i < samples.length; i += step) {
+    const t = samples[i]!.t;
+    if (t >= s.waterStart && t <= s.waterEnd) track.push(project(i));
+  }
+  const rides = waves.map((w) => {
+    const line: XY[] = [];
+    for (let i = w.startIdx; i <= w.endIdx; i++) line.push(project(i));
+    return line;
+  });
+
+  const wave = (i?: number) => (i ? waves[i - 1] : undefined);
+  const longest = wave(s.longestWaveByDistance);
+  const fastest = wave(s.fastestWave);
+  const none: [string, string] = ['–', ''];
+
+  return {
+    title: title.trim(),
+    date: fmtDate(s.start),
+    count: s.waveCount,
+    best: longest ? longest.index - 1 : undefined,
+    track,
+    rides,
+    bestLine: longest && `Best ride ${fmtDistance(longest.distanceM, units)} · ${fmtSpeed(longest.maxSpeedMs, units)}`,
+    waves: waves.map((w) => ({ n: w.index, time: fmtDuration(w.durationS), dist: fmtDistance(w.distanceM, units) })),
+    startMs: s.start,
+    start: fmtClock(s.start),
+    end: fmtClock(s.end),
+    bill: {
+      longest: longest ? fmtDistance(longest.distanceM, units) : '–',
+      longestN: longest?.index,
+      topSpeed: fastest ? fmtSpeed(fastest.maxSpeedMs, units) : '–',
+      riding: fmtDuration(s.totalWaveTimeS),
+      paddled: fmtDistance(s.paddleDistanceM, units),
+      inWater: fmtDuration(s.inWaterS),
+      perHour: s.wavesPerHour.toFixed(1),
+    },
+    stats: [
+      { label: 'Longest ride', value: longest ? distanceParts(longest.distanceM, units) : none },
+      { label: 'Top speed', value: fastest ? speedParts(fastest.maxSpeedMs, units) : none },
+      { label: 'In the water', value: hoursParts(s.inWaterS) },
+      { label: 'Riding time', value: secondsParts(s.totalWaveTimeS) },
+    ],
+  };
+}
+
+/** Colours, fonts and logos, read from the design tokens once per page. */
+export interface CardKit {
+  c: {
+    glass: string;
+    foam: string;
+    surface: string;
+    paper: string;
+    ink: string;
+    inkMuted: string;
+    signal: string;
+    onSignal: string;
+  };
+  font: { display: string; sans: string; mono: string };
+  stamp: HTMLImageElement;
+  stampReverse: HTMLImageElement;
+}
+
+async function loadImage(src: string) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  return img;
+}
+
+export async function loadKit(): Promise<CardKit> {
+  // Share cards always use the light palette, whatever the page theme is.
+  const probe = document.createElement('div');
+  probe.setAttribute('data-theme', 'light');
+  probe.hidden = true;
+  document.body.append(probe);
+  const cs = getComputedStyle(probe);
+  const v = (name: string) => cs.getPropertyValue(name).trim();
+  const c = {
+    glass: v('--glass'),
+    foam: v('--foam'),
+    surface: v('--surface'),
+    paper: v('--paper'),
+    ink: v('--ink'),
+    inkMuted: v('--ink-muted'),
+    signal: v('--signal'),
+    onSignal: v('--on-signal'),
+  };
+  const font = { display: v('--font-display'), sans: v('--font-sans'), mono: v('--font-mono') };
+  probe.remove();
+
+  await Promise.all([
+    document.fonts.load(`900 100px ${font.display}`, 'WAVES0123456789'),
+    document.fonts.load(`400 40px ${font.sans}`),
+    document.fonts.load(`600 40px ${font.sans}`),
+    document.fonts.load(`500 40px ${font.mono}`),
+  ]);
+  const [stamp, stampReverse] = await Promise.all([
+    loadImage('/brand/wave-tally-stamp.svg'),
+    loadImage('/brand/wave-tally-stamp-reverse.svg'),
+  ]);
+  return { c, font, stamp, stampReverse };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Drawing helpers. All coordinates are in output pixels (1080 wide).
+
+const P = 88;
+type Ctx = CanvasRenderingContext2D;
+
+function font(ctx: Ctx, family: string, weight: number, size: number, tracking = 0) {
+  ctx.font = `${weight} ${size}px ${family}`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${tracking * size}px`;
+}
+
+function ellipsize(ctx: Ctx, text: string, maxW: number) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxW) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
+}
+
+/** Mono caps label; returns nothing, draws at the baseline. */
+function mono(
+  ctx: Ctx,
+  k: CardKit,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+  colour: string,
+  maxW: number,
+  align: CanvasTextAlign = 'left',
+) {
+  font(ctx, k.font.mono, 500, size, 0.04);
+  ctx.fillStyle = colour;
+  ctx.textAlign = align;
+  ctx.fillText(ellipsize(ctx, text.toUpperCase(), maxW), x, y);
+  ctx.textAlign = 'left';
+}
+
+/** "14 WAVES": count in Londrina, the word at 45% on the same baseline. Shrinks to fit maxW. Returns cap height. */
+function count(
+  ctx: Ctx,
+  k: CardKit,
+  n: number,
+  x: number,
+  baseline: number,
+  maxSize: number,
+  maxW: number,
+  colour: string,
+) {
+  const word = n === 1 ? 'WAVE' : 'WAVES';
+  const measure = (size: number) => {
+    font(ctx, k.font.display, 900, size, 0.01);
+    const a = ctx.measureText(String(n)).width;
+    font(ctx, k.font.display, 900, size * 0.45, 0.02);
+    return a + size * 0.08 + ctx.measureText(word).width;
+  };
+  let size = maxSize;
+  const w = measure(size);
+  if (w > maxW) size = Math.floor((size * maxW) / w);
+  ctx.fillStyle = colour;
+  font(ctx, k.font.display, 900, size, 0.01);
+  ctx.fillText(String(n), x, baseline);
+  const nw = ctx.measureText(String(n)).width;
+  font(ctx, k.font.display, 900, size * 0.45, 0.02);
+  ctx.fillText(word, x + nw + size * 0.08, baseline);
+  return size * 0.74;
+}
+
+/** Tally marks (four uprights and a wave-shaped fifth), wrapping into rows. Port of TallyMarks.tsx. */
+function tallyLayout(n: number, size: number, maxW: number) {
+  const w = size * 0.95;
+  const gap = size * 0.25;
+  const groups = Math.ceil(n / 5);
+  const perRow = Math.max(1, Math.floor((maxW + gap) / (w + gap)));
+  const rows = Math.ceil(groups / perRow);
+  return { w, gap, perRow, rows, height: rows * size + (rows - 1) * size * 0.35 };
+}
+
+function tally(
+  ctx: Ctx,
+  n: number,
+  x: number,
+  y: number,
+  size: number,
+  maxW: number,
+  highlight: number | undefined,
+  colour: string,
+  k: CardKit,
+) {
+  const { w, gap, perRow } = tallyLayout(n, size, maxW);
+  const h = size;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const g = Math.floor(i / 5);
+    const x0 = x + (g % perRow) * (w + gap);
+    const y0 = y + Math.floor(g / perRow) * size * 1.35;
+    const upright = i % 5 < 4;
+    const sx = x0 + size * 0.12 + (i % 5) * size * 0.22;
+    const path = new Path2D(
+      upright
+        ? `M${sx} ${y0 + h * 0.08} L${sx} ${y0 + h * 0.92}`
+        : `M${x0} ${y0 + h * 0.72} C${x0 + w * 0.3} ${y0 + h * 0.4} ${x0 + w * 0.45} ${y0 + h * 0.85} ${x0 + w * 0.65} ${y0 + h * 0.5} S${x0 + w * 0.9} ${y0 + h * 0.25} ${x0 + w} ${y0 + h * 0.22}`,
+    );
+    if (i === highlight) {
+      ctx.lineWidth = size * (upright ? 0.15 : 0.16);
+      ctx.strokeStyle = k.c.onSignal;
+      ctx.stroke(path);
+    }
+    ctx.lineWidth = size * (upright ? 0.08 : 0.09);
+    ctx.strokeStyle = i === highlight ? k.c.signal : colour;
+    ctx.stroke(path);
+  }
+}
+
+/** Maps points into a box (keeping aspect), optionally rotated first. */
+function fitter(points: XY[], box: { x: number; y: number; w: number; h: number }, pad: number, rotate = 0) {
+  const cos = Math.cos(rotate);
+  const sin = Math.sin(rotate);
+  const rot = ([x, y]: XY): XY => [x * cos - y * sin, x * sin + y * cos];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of points) {
+    const [x, y] = rot(p);
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  const sw = maxX - minX || 1;
+  const sh = maxY - minY || 1;
+  const scale = Math.min((box.w - 2 * pad) / sw, (box.h - 2 * pad) / sh);
+  const ox = box.x + (box.w - sw * scale) / 2;
+  const oy = box.y + (box.h - sh * scale) / 2;
+  return (p: XY): XY => {
+    const [x, y] = rot(p);
+    return [ox + (x - minX) * scale, oy + (y - minY) * scale];
+  };
+}
+
+function polyline(ctx: Ctx, pts: XY[], map: (p: XY) => XY) {
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    const [x, y] = map(p);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+}
+
+/** Best ride: wax yellow on an ink casing, with a cased end dot (RideTrack rules). */
+function bestRide(ctx: Ctx, k: CardKit, pts: XY[], map: (p: XY) => XY, width: number) {
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  polyline(ctx, pts, map);
+  ctx.strokeStyle = k.c.onSignal;
+  ctx.lineWidth = width * 1.75;
+  ctx.stroke();
+  ctx.strokeStyle = k.c.signal;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  const last = pts[pts.length - 1];
+  if (!last) return;
+  const [x, y] = map(last);
+  ctx.fillStyle = k.c.onSignal;
+  ctx.beginPath();
+  ctx.arc(x, y, width * 1.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = k.c.signal;
+  ctx.beginPath();
+  ctx.arc(x, y, width * 0.9, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function stamp(ctx: Ctx, img: HTMLImageElement, size: number) {
+  ctx.drawImage(img, P, P, size, size);
+}
+
+/** Stat cells: a rule on top, a mono label, a Londrina value with its unit at 55%. */
+function statGrid(
+  ctx: Ctx,
+  k: CardKit,
+  d: CardData,
+  top: number,
+  cols: number,
+  cellH: number,
+  valueSize: number,
+  rule: string,
+  label: string,
+  value: string,
+  n = d.stats.length,
+) {
+  const gap = 32;
+  const cellW = (1080 - 2 * P - (cols - 1) * gap) / cols;
+  d.stats.slice(0, n).forEach((s, i) => {
+    const x = P + (i % cols) * (cellW + gap);
+    const y = top + Math.floor(i / cols) * (cellH + 24);
+    ctx.fillStyle = rule;
+    ctx.fillRect(x, y, cellW, 4);
+    mono(ctx, k, s.label, x, y + 48, 26, label, cellW);
+    font(ctx, k.font.display, 900, valueSize, 0.01);
+    ctx.fillStyle = value;
+    ctx.fillText(s.value[0], x, y + cellH - 12);
+    const vw = ctx.measureText(s.value[0]).width;
+    if (s.value[1]) {
+      font(ctx, k.font.display, 900, valueSize * 0.55, 0.02);
+      ctx.fillText(s.value[1].toUpperCase(), x + vw + 8, y + cellH - 12);
+    }
+  });
+  const rows = Math.ceil(n / cols);
+  return rows * cellH + (rows - 1) * 24;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Templates
+
+export function drawCard(ctx: Ctx, template: Template, format: Format, d: CardData, k: CardKit) {
+  const { w: W, h: H } = FORMATS.find((f) => f.id === format)!;
+  ctx.textBaseline = 'alphabetic';
+  ctx.setLineDash([]);
+  if (template === 'tally') drawTally(ctx, W, H, format, d, k);
+  else if (template === 'stats') drawStats(ctx, W, H, format, d, k);
+  else if (template === 'track') drawTrack(ctx, W, H, format, d, k);
+  else if (template === 'receipt') drawReceipt(ctx, W, H, format, d, k);
+  else drawCheck(ctx, W, H, format, d, k);
+}
+
+const TALLY_ROWS_MAX = 2;
+
+/** Glass ground: stamp, date, the best ride, title, giant count, tally marks, best-ride line. */
+function drawTally(ctx: Ctx, W: number, H: number, format: Format, d: CardData, k: CardKit) {
+  const { glass, ink } = k.c;
+  const inner = W - 2 * P;
+  ctx.fillStyle = glass;
+  ctx.fillRect(0, 0, W, H);
+  const S = 148;
+  stamp(ctx, k.stamp, S);
+  mono(ctx, k, d.date, W - P, P + S / 2 + 12, 32, ink, inner - S - 40, 'right');
+
+  let y = H - P;
+  mono(ctx, k, SHARE_URL, P, y, 28, ink, inner);
+  y -= 28 + 48;
+
+  if (d.bestLine) {
+    font(ctx, k.font.sans, 600, 40);
+    ctx.fillStyle = ink;
+    ctx.fillText(ellipsize(ctx, d.bestLine, inner), P, y);
+    ctx.fillRect(P, y - 40 - 28, inner, 4);
+    y -= 40 + 28 + 48;
+  }
+
+  const tSize = format === 'story' ? 96 : 76;
+  const t = tallyLayout(d.count, tSize, inner);
+  if (d.count > 0 && t.rows <= TALLY_ROWS_MAX) {
+    tally(ctx, d.count, P, y - t.height, tSize, inner, d.best, ink, k);
+    y -= t.height + 48;
+  }
+
+  const cap = count(ctx, k, d.count, P, y, format === 'story' ? 400 : format === 'post' ? 300 : 240, inner, ink);
+  y -= cap + 40;
+
+  if (d.title) {
+    mono(ctx, k, d.title, P, y, 36, ink, inner);
+    y -= 36 + 56;
+  }
+
+  const top = P + S + 64;
+  const ride = d.best !== undefined ? d.rides[d.best] : undefined;
+  if (ride && ride.length > 1 && y - top >= 140) {
+    // Turn the ride so it runs left to right: a portrait of the wave, not a map.
+    const a = ride[0]!;
+    const b = ride[ride.length - 1]!;
+    const angle = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const map = fitter(ride, { x: P, y: top, w: inner, h: y - top }, 40, angle);
+    bestRide(ctx, k, ride, map, 18);
+  }
+}
+
+/** Ink ground: reverse stamp, title, giant count, tally, a grid of four stats in glass. */
+function drawStats(ctx: Ctx, W: number, H: number, format: Format, d: CardData, k: CardKit) {
+  const { glass, foam, ink } = k.c;
+  const inner = W - 2 * P;
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, 0, W, H);
+  const S = 148;
+  stamp(ctx, k.stampReverse, S);
+  mono(ctx, k, d.date, W - P, P + S / 2 + 12, 32, glass, inner - S - 40, 'right');
+
+  let y = H - P;
+  mono(ctx, k, SHARE_URL, P, y, 28, glass, inner);
+  y -= 28 + 64;
+
+  const cols = format === 'square' ? 4 : 2;
+  const cellH = format === 'square' ? 140 : 180;
+  const valueSize = format === 'square' ? 64 : 100;
+  const rows = Math.ceil(d.stats.length / cols);
+  const gridH = rows * cellH + (rows - 1) * 24;
+  statGrid(ctx, k, d, y - gridH, cols, cellH, valueSize, glass, glass, foam);
+  y -= gridH + 64;
+
+  const tSize = format === 'story' ? 96 : 72;
+  const t = tallyLayout(d.count, tSize, inner);
+  if (d.count > 0 && t.rows <= TALLY_ROWS_MAX) {
+    tally(ctx, d.count, P, y - t.height, tSize, inner, d.best, foam, k);
+    y -= t.height + 48;
+  }
+
+  const cap = count(ctx, k, d.count, P, y, format === 'story' ? 400 : format === 'post' ? 280 : 220, inner, foam);
+  y -= cap + 40;
+  if (d.title) mono(ctx, k, d.title, P, y, 36, glass, inner);
+}
+
+/** Foam ground: the whole session drawn out, rides in ink, the best ride in wax yellow. */
+function drawTrack(ctx: Ctx, W: number, H: number, format: Format, d: CardData, k: CardKit) {
+  const { foam, surface, ink } = k.c;
+  const inner = W - 2 * P;
+  ctx.fillStyle = foam;
+  ctx.fillRect(0, 0, W, H);
+  const S = 128;
+  stamp(ctx, k.stamp, S);
+  const tx = P + S + 32;
+  const titleW = W - P - tx;
+  const titleText = (d.title || 'Surf session').toUpperCase();
+  let titleSize = 76;
+  font(ctx, k.font.display, 900, titleSize, 0.02);
+  const tw = ctx.measureText(titleText).width;
+  if (tw > titleW) titleSize = Math.max(44, Math.floor((titleSize * titleW) / tw));
+  font(ctx, k.font.display, 900, titleSize, 0.02);
+  ctx.fillStyle = ink;
+  ctx.fillText(ellipsize(ctx, titleText, titleW), tx, P + 66);
+  mono(ctx, k, d.date, tx, P + S - 12, 30, ink, titleW);
+
+  let y = H - P;
+  mono(ctx, k, SHARE_URL, P, y, 28, ink, inner);
+  y -= 28 + 64;
+
+  const cellH = 140;
+  statGrid(ctx, k, d, y - cellH, 3, cellH, format === 'square' ? 60 : 72, ink, ink, ink, 3);
+  y -= cellH + 56;
+
+  const cap = count(ctx, k, d.count, P, y, format === 'story' ? 260 : format === 'post' ? 200 : 150, inner, ink);
+  y -= cap + 48;
+
+  const box = { x: P, y: P + S + 48, w: inner, h: y - (P + S + 48) };
+  if (box.h < 160 || d.track.length < 2) return;
+  ctx.fillStyle = surface;
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, 12);
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = ink;
+  ctx.stroke();
+
+  const map = fitter(d.track, box, 64);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, 12);
+  ctx.clip();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Whole session: ink at 40%, dashed (paddling).
+  polyline(ctx, d.track, map);
+  ctx.globalAlpha = 0.4;
+  ctx.setLineDash([8, 12]);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = ink;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.setLineDash([]);
+  // Rides in ink, the best ride last and on top.
+  d.rides.forEach((r, i) => {
+    if (i === d.best) return;
+    polyline(ctx, r, map);
+    ctx.lineWidth = 8;
+    ctx.stroke();
+  });
+  const best = d.best !== undefined ? d.rides[d.best] : undefined;
+  if (best) bestRide(ctx, k, best, map, 12);
+  ctx.restore();
+
+  mono(ctx, k, 'N ↑', box.x + box.w - 28, box.y + 52, 26, ink, 120, 'right');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bill templates
+
+interface Row {
+  h: number;
+  draw: (top: number) => void;
+}
+
+/** Paper with zigzag torn edges top and bottom, like a till roll. */
+function tornPaper(ctx: Ctx, x: number, y: number, w: number, h: number, tooth: number, fill: string) {
+  const n = Math.max(2, Math.round(w / (tooth * 2)));
+  const step = w / n;
+  ctx.beginPath();
+  ctx.moveTo(x, y + tooth);
+  for (let i = 0; i < n; i++) {
+    ctx.lineTo(x + i * step + step / 2, y);
+    ctx.lineTo(x + (i + 1) * step, y + tooth);
+  }
+  ctx.lineTo(x + w, y + h - tooth);
+  for (let i = n; i > 0; i--) {
+    ctx.lineTo(x + i * step - step / 2, y + h);
+    ctx.lineTo(x + (i - 1) * step, y + h - tooth);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+/** A barcode that is always the same for the same session. */
+function barcode(ctx: Ctx, x: number, y: number, w: number, h: number, seed: number, colour: string) {
+  let r = Math.abs(Math.floor(seed / 1000)) % 2147483647 || 1;
+  const rand = () => (r = (r * 48271) % 2147483647) / 2147483647;
+  ctx.fillStyle = colour;
+  let cx = x;
+  let bar = true;
+  while (cx < x + w) {
+    const bw = Math.min(x + w - cx, 3 + Math.floor(rand() * 4) * 3);
+    if (bar) ctx.fillRect(cx, y, bw, h);
+    cx += bw;
+    bar = !bar;
+  }
+}
+
+function dashedRule(ctx: Ctx, x: number, y: number, w: number, colour: string, width = 3) {
+  ctx.save();
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = width;
+  ctx.setLineDash([10, 8]);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w, y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Till receipt on a glass ground: one line per wave, best ride highlighted, totals, barcode. */
+function drawReceipt(ctx: Ctx, W: number, H: number, format: Format, d: CardData, k: CardKit) {
+  const { glass, paper, ink, inkMuted, signal } = k.c;
+  ctx.fillStyle = glass;
+  ctx.fillRect(0, 0, W, H);
+
+  const z = format === 'square' ? 0.78 : 1;
+  const pw = format === 'square' ? 700 : 800;
+  const px = (W - pw) / 2;
+  const pad = 52 * z;
+  const tx = px + pad;
+  const tw = pw - 2 * pad;
+  const fs = 30 * z;
+  const rowH = 46 * z;
+  const tooth = 14;
+
+  const text = (t: string, x: number, y: number, align: CanvasTextAlign = 'left', size = fs, colour = ink) => {
+    font(ctx, k.font.mono, 500, size, 0.02);
+    ctx.fillStyle = colour;
+    ctx.textAlign = align;
+    ctx.fillText(t, x, y);
+    ctx.textAlign = 'left';
+  };
+  const pair =
+    (l: string, r: string, size = fs) =>
+    (top: number) => {
+      const base = top + rowH * 0.7 * (size / fs);
+      font(ctx, k.font.mono, 500, size, 0.02);
+      const rw = ctx.measureText(r).width;
+      text(ellipsize(ctx, l, tw - rw - 24), tx, base, 'left', size);
+      text(r, tx + tw, base, 'right', size);
+    };
+  const centre =
+    (t: string, colour = ink) =>
+    (top: number) => {
+      font(ctx, k.font.mono, 500, fs, 0.02);
+      text(ellipsize(ctx, t, tw), tx + tw / 2, top + rowH * 0.7, 'center', fs, colour);
+    };
+  const rule = (h = 32 * z): Row => ({ h, draw: (top) => dashedRule(ctx, tx, top + h / 2, tw, ink) });
+
+  const head: Row[] = [];
+  const logo = 104 * z;
+  // Square is short: drop the logo, subtotals and sign-off so the waves themselves fit.
+  const roomy = format !== 'square';
+  if (roomy)
+    head.push({ h: logo + 20 * z, draw: (top) => ctx.drawImage(k.stamp, tx + tw / 2 - logo / 2, top, logo, logo) });
+  head.push({
+    h: 76 * z,
+    draw: (top) => {
+      font(ctx, k.font.display, 900, 64 * z, 0.03);
+      ctx.fillStyle = ink;
+      ctx.textAlign = 'center';
+      ctx.fillText('WAVE TALLY', tx + tw / 2, top + 60 * z);
+      ctx.textAlign = 'left';
+    },
+  });
+  if (d.title) head.push({ h: rowH, draw: centre(d.title.toUpperCase()) });
+  head.push({ h: rowH, draw: centre(`${d.date} · ${d.start}`.toUpperCase(), inkMuted) });
+  head.push(rule());
+  head.push({
+    h: rowH,
+    draw: (top) => {
+      const base = top + rowH * 0.7;
+      text('ITEM', tx, base, 'left', fs, inkMuted);
+      text('TIME', tx + tw * 0.58, base, 'right', fs, inkMuted);
+      text('DIST', tx + tw, base, 'right', fs, inkMuted);
+    },
+  });
+
+  const tail: Row[] = [];
+  if (roomy) {
+    tail.push(rule());
+    tail.push({ h: rowH, draw: pair('RIDING TIME', d.bill.riding) });
+    tail.push({ h: rowH, draw: pair('PADDLED', d.bill.paddled) });
+    tail.push({ h: rowH, draw: pair('TOP SPEED', d.bill.topSpeed) });
+    tail.push({ h: rowH, draw: pair('IN THE WATER', d.bill.inWater) });
+  }
+  tail.push({
+    h: 20 * z,
+    draw: (top) => {
+      ctx.fillStyle = ink;
+      ctx.fillRect(tx, top + 6 * z, tw, 3);
+      ctx.fillRect(tx, top + 14 * z, tw, 3);
+    },
+  });
+  const totalSize = 52 * z;
+  tail.push({
+    h: 84 * z,
+    draw: (top) => {
+      const base = top + 66 * z;
+      text('TOTAL', tx, base, 'left', totalSize);
+      text(`${d.count} ${d.count === 1 ? 'WAVE' : 'WAVES'}`, tx + tw, base, 'right', totalSize);
+    },
+  });
+  tail.push(rule());
+  tail.push({ h: rowH, draw: centre('THANK YOU FOR SURFING') });
+  if (roomy) tail.push({ h: rowH, draw: centre('PLEASE COME AGAIN', inkMuted) });
+  const bh = 84 * z;
+  tail.push({ h: bh + 16 * z, draw: (top) => barcode(ctx, tx + tw * 0.1, top + 12 * z, tw * 0.8, bh, d.startMs, ink) });
+  tail.push({ h: rowH, draw: centre(SHARE_URL.toUpperCase(), inkMuted) });
+
+  const sum = (rows: Row[]) => rows.reduce((a, r) => a + r.h, 0);
+  const vpad = pad + tooth;
+  const maxPaper = H - 2 * (format === 'story' ? 64 : 40);
+  const room = maxPaper - 2 * vpad - sum(head) - sum(tail);
+  // Squeeze item lines (down to 36px) before dropping waves off the slip.
+  const itemH = d.waves.length ? Math.min(rowH, Math.max(36 * z, room / d.waves.length)) : rowH;
+  const fits = Math.max(1, Math.floor(room / itemH));
+
+  const items: Row[] = [];
+  const waveRow = (w: CardData['waves'][number]): Row => ({
+    h: itemH,
+    draw: (top) => {
+      if (w.n - 1 === d.best) {
+        ctx.fillStyle = signal;
+        ctx.fillRect(tx - 12, top + 3 * z, tw + 24, itemH - 6 * z);
+      }
+      const base = top + itemH * 0.5 + fs * 0.36;
+      text(`WAVE ${String(w.n).padStart(2, '0')}${w.n - 1 === d.best ? ' ★' : ''}`, tx, base);
+      text(w.time, tx + tw * 0.58, base, 'right');
+      text(w.dist, tx + tw, base, 'right');
+    },
+  });
+  if (d.waves.length === 0) items.push({ h: rowH, draw: centre('NO RIDES COUNTED', inkMuted) });
+  else if (d.waves.length <= fits) d.waves.forEach((w) => items.push(waveRow(w)));
+  else {
+    // Too many to list: keep the session order, but make sure the best ride is on the slip.
+    const keep = new Set(d.waves.slice(0, fits - 1).map((w) => w.n));
+    if (d.best !== undefined && !keep.has(d.best + 1)) {
+      keep.delete(Math.max(...keep));
+      keep.add(d.best + 1);
+    }
+    d.waves.filter((w) => keep.has(w.n)).forEach((w) => items.push(waveRow(w)));
+    items.push({ h: rowH, draw: centre(`+ ${d.waves.length - keep.size} MORE WAVES`, inkMuted) });
+  }
+
+  const rows = [...head, ...items, ...tail];
+  const ph = sum(rows) + 2 * vpad;
+  const py = (H - ph) / 2;
+  tornPaper(ctx, px, py, pw, ph, tooth, paper);
+  let y = py + vpad;
+  for (const r of rows) {
+    r.draw(y);
+    y += r.h;
+  }
+}
+
+/** Restaurant guest check on an ink ground: header band, ruled item lines, a wax-yellow total box. */
+function drawCheck(ctx: Ctx, W: number, H: number, format: Format, d: CardData, k: CardKit) {
+  const { glass, paper, ink, inkMuted, signal } = k.c;
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, 0, W, H);
+
+  const margin = format === 'story' ? 110 : 64;
+  const pw = W - 2 * margin;
+  const ph = H - 2 * margin - (format === 'story' ? 120 : 0);
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate((-1.5 * Math.PI) / 180);
+  ctx.translate(-pw / 2, -ph / 2);
+
+  const pad = 44;
+  const inner = pw - 2 * pad;
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, pw, ph);
+
+  // Header band.
+  const band = 136;
+  ctx.fillStyle = glass;
+  ctx.fillRect(0, 0, pw, band);
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, band - 4, pw, 4);
+  font(ctx, k.font.display, 900, 76, 0.03);
+  ctx.fillText('GUEST CHECK', pad, 96);
+  const logo = 92;
+  ctx.drawImage(k.stamp, pw - pad - logo, (band - logo) / 2 - 2, logo, logo);
+
+  // Date / spot / in / out boxes.
+  const date = new Date(d.startMs);
+  const cells: [string, string, number][] = [
+    ['DATE', date.toLocaleDateString(undefined, { day: '2-digit', month: 'short' }).toUpperCase(), 0.2],
+    ['SPOT', (d.title || '—').toUpperCase(), 0.36],
+    ['IN', d.start, 0.22],
+    ['OUT', d.end, 0.22],
+  ];
+  const infoTop = band + 24;
+  const infoH = 104;
+  let cx = pad;
+  cells.forEach(([label, value, frac], i) => {
+    const cw = inner * frac;
+    if (i > 0) {
+      ctx.fillStyle = ink;
+      ctx.fillRect(cx - 2, infoTop, 2, infoH);
+    }
+    mono(ctx, k, label, cx + 16, infoTop + 34, 22, inkMuted, cw - 24);
+    // Shrink to fit (times like "07:11 AM" vary by locale), then truncate.
+    let size = 34;
+    font(ctx, k.font.sans, 600, size);
+    while (size > 24 && ctx.measureText(value).width > cw - 28) font(ctx, k.font.sans, 600, --size);
+    ctx.fillStyle = ink;
+    ctx.fillText(ellipsize(ctx, value, cw - 28), cx + 16, infoTop + 84);
+    cx += cw;
+  });
+  ctx.fillStyle = ink;
+  ctx.fillRect(pad, infoTop + infoH + 16, inner, 4);
+
+  // Item lines.
+  const totalH = format === 'square' ? 140 : 170;
+  const footH = 70;
+  const tableTop = infoTop + infoH + 36;
+  const tableBottom = ph - pad - totalH - footH;
+  const rowH = format === 'square' ? 58 : 70;
+  const qtyW = inner * 0.16;
+  const amtX = pad + inner;
+  mono(ctx, k, 'QTY', pad + 8, tableTop + 32, 22, inkMuted, qtyW);
+  mono(ctx, k, 'DESCRIPTION', pad + qtyW + 16, tableTop + 32, 22, inkMuted, inner * 0.5);
+  mono(ctx, k, 'AMOUNT', amtX - 8, tableTop + 32, 22, inkMuted, inner * 0.3, 'right');
+  const linesTop = tableTop + 48;
+  const lineCount = Math.max(0, Math.floor((tableBottom - linesTop) / rowH));
+  ctx.fillStyle = glass;
+  for (let i = 1; i <= lineCount; i++) ctx.fillRect(pad, linesTop + i * rowH, inner, 3);
+  ctx.fillRect(pad + qtyW, tableTop, 3, linesTop + lineCount * rowH - tableTop);
+
+  const items: [string, string, string][] = [
+    [String(d.count), d.count === 1 ? 'Wave caught' : 'Waves caught', `${d.bill.perHour} /h`],
+    ['1', d.bill.longestN ? `Longest ride (wave ${d.bill.longestN})` : 'Longest ride', d.bill.longest],
+    ['1', 'Top speed', d.bill.topSpeed],
+    ['', 'Riding time', d.bill.riding],
+    ['', 'Paddling', d.bill.paddled],
+    ['', 'Time in the water', d.bill.inWater],
+  ];
+  items.slice(0, lineCount).forEach(([qty, desc, amt], i) => {
+    const base = linesTop + (i + 1) * rowH - 18;
+    font(ctx, k.font.sans, 600, format === 'square' ? 30 : 34);
+    ctx.fillStyle = ink;
+    ctx.textAlign = 'center';
+    ctx.fillText(qty, pad + qtyW / 2, base);
+    ctx.textAlign = 'right';
+    const aw = ctx.measureText(amt).width;
+    ctx.fillText(amt, amtX - 8, base);
+    ctx.textAlign = 'left';
+    ctx.fillText(ellipsize(ctx, desc, inner - qtyW - aw - 56), pad + qtyW + 16, base);
+  });
+
+  // Total box: the one wax-yellow highlight.
+  const boxTop = ph - pad - footH - totalH + 16;
+  const boxH = totalH - 16;
+  ctx.fillStyle = signal;
+  ctx.fillRect(pad, boxTop, inner, boxH);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = ink;
+  ctx.strokeRect(pad, boxTop, inner, boxH);
+  mono(ctx, k, 'TOTAL', pad + 24, boxTop + boxH / 2 + 12, 34, ink, 200);
+  font(ctx, k.font.display, 900, boxH * 0.62, 0.02);
+  ctx.fillStyle = ink;
+  ctx.textAlign = 'right';
+  ctx.fillText(`${d.count} ${d.count === 1 ? 'WAVE' : 'WAVES'}`, pad + inner - 24, boxTop + boxH * 0.76);
+  ctx.textAlign = 'left';
+
+  mono(ctx, k, `Thank you · ${SHARE_URL}`, pw / 2, ph - pad - 12, 24, inkMuted, inner, 'center');
+  ctx.restore();
+
+  if (format === 'story') mono(ctx, k, 'Paid in full', W / 2, H - 92, 30, glass, W - 2 * P, 'center');
+}

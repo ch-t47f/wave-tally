@@ -10,6 +10,7 @@ import { loadSession, updateSession, type StoredSession } from '@/lib/storage';
 import { useUnits } from '@/lib/units';
 import DetectionSettings from './DetectionSettings';
 import SpeedChart from './SpeedChart';
+import ShareSection from './ShareSection';
 import SummaryCards from './SummaryCards';
 import TallyMarks, { TALLY_MAX } from './TallyMarks';
 import Timeline from './Timeline';
@@ -102,6 +103,10 @@ function SessionDetails({ session }: { session: StoredSession }) {
               )}
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+          <a href="#share" className="btn btn-secondary">
+            Share
+          </a>
           <div role="group" aria-label="Units" className="flex overflow-hidden rounded-m border-2 border-on-glass">
             {(['metric', 'imperial'] as const).map((u) => (
               <button
@@ -113,6 +118,7 @@ function SessionDetails({ session }: { session: StoredSession }) {
                 {u === 'metric' ? 'km/h · m' : 'mph · ft'}
               </button>
             ))}
+          </div>
           </div>
         </div>
         <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-4">
@@ -145,6 +151,8 @@ function SessionDetails({ session }: { session: StoredSession }) {
 
       <SpeedChart analysis={analysis} units={units} selected={sel} onSelect={select} />
       <Timeline analysis={analysis} selected={sel} onSelect={select} />
+
+      <ShareSection analysis={analysis} name={session.name} units={units} />
 
       <DetectionSettings
         options={analysis.options}
