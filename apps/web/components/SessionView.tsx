@@ -149,11 +149,6 @@ function SessionDetails({ session }: { session: StoredSession }) {
         <WaveTable analysis={analysis} units={units} selected={sel} onSelect={select} />
       </div>
 
-      <SpeedChart analysis={analysis} units={units} selected={sel} onSelect={select} />
-      <Timeline analysis={analysis} selected={sel} onSelect={select} />
-
-      <ShareSection analysis={analysis} name={session.name} units={units} />
-
       <DetectionSettings
         options={analysis.options}
         units={units}
@@ -168,6 +163,11 @@ function SessionDetails({ session }: { session: StoredSession }) {
           setOverrides({});
         }}
       />
+
+      <SpeedChart analysis={analysis} units={units} selected={sel} onSelect={select} />
+      <Timeline analysis={analysis} selected={sel} onSelect={select} />
+
+      <ShareSection analysis={analysis} name={session.name} units={units} />
     </div>
   );
 }
