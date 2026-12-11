@@ -63,13 +63,7 @@ export default function AboutPage() {
       </ul>
 
       <h2>Who makes it</h2>
-      <p>
-        Wave Tally is made by {SITE.operator}. The code is public on{' '}
-        <a href={SITE.repo} target="_blank" rel="noreferrer">
-          GitHub
-        </a>
-        . Found a session it miscounted, or have an idea? <a href={SITE.contact}>Open an issue</a>.
-      </p>
+      <p>Wave Tally is made by {SITE.operator}.</p>
       <p>
         Wave Tally isn&apos;t affiliated with or endorsed by Strava, Garmin, Apple or any other device or app maker.
       </p>

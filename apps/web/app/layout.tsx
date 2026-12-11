@@ -64,9 +64,6 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
               <Link href="/terms" className="focus-ring hover:underline">
                 Terms
               </Link>
-              <a href={SITE.repo} target="_blank" rel="noreferrer" className="focus-ring hover:underline">
-                GitHub
-              </a>
             </nav>
           </div>
         </footer>

@@ -114,8 +114,7 @@ export default function PrivacyPage() {
       <h2>Your rights</h2>
       <p>
         Your sessions live on your device, so you control them directly. Delete them in Wave Tally or clear your browser
-        data. For Strava, disconnect as described above. We hold no other personal data about you. If you have a privacy
-        question or request, contact us below and we&apos;ll answer it.
+        data. For Strava, disconnect as described above. We hold no other personal data about you.
       </p>
 
       <h2>Changes</h2>
@@ -124,11 +123,8 @@ export default function PrivacyPage() {
         changes, such as starting to store sessions on a server, will be called out in the app before they apply to you.
       </p>
 
-      <h2>Contact</h2>
       <p>
-        Questions about this policy? <a href={SITE.contact}>Open an issue on GitHub</a>. Issues are public, so please
-        don&apos;t attach GPS files or other personal details there. See also the{' '}
-        <Link href="/terms">terms of use</Link> and <Link href="/about">about Wave Tally</Link>.
+        See also the <Link href="/terms">terms of use</Link> and <Link href="/about">about Wave Tally</Link>.
       </p>
     </ProsePage>
   );

@@ -67,14 +67,8 @@ export default function TermsPage() {
         or any device maker.
       </p>
 
-      <h2>The code</h2>
-      <p>
-        Wave Tally&apos;s source code is published on{' '}
-        <a href={SITE.repo} target="_blank" rel="noreferrer">
-          GitHub
-        </a>
-        . The name, logos and visual design are ours and aren&apos;t covered by anything that lets you use the code.
-      </p>
+      <h2>Our name and design</h2>
+      <p>The Wave Tally name, logos and visual design belong to {SITE.operator}.</p>
 
       <h2>No warranty</h2>
       <p>
@@ -97,9 +91,8 @@ export default function TermsPage() {
         change, the new terms apply.
       </p>
 
-      <h2>Contact</h2>
       <p>
-        Questions about these terms? <a href={SITE.contact}>Open an issue on GitHub</a>.
+        See also the <Link href="/privacy">privacy policy</Link>.
       </p>
     </ProsePage>
   );
