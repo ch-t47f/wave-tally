@@ -18,10 +18,10 @@ export default function SummaryCards({ analysis, units }: { analysis: SessionAna
   const stats: Stat[] = [
     { label: 'Longest ride', value: longest ? distanceParts(longest.distanceM, units) : none, note: longest && `Wave ${longest.index}` },
     { label: 'Top speed', value: fastest ? speedParts(fastest.maxSpeedMs, units) : none, note: fastest && `Wave ${fastest.index}` },
-    { label: 'In the water', value: hoursParts(s.inWaterS) },
-    { label: 'Riding time', value: secondsParts(s.totalWaveTimeS) },
+    { label: 'Time in water', value: hoursParts(s.inWaterS) },
+    { label: 'Wave time', value: secondsParts(s.totalWaveTimeS) },
     { label: 'Distance on waves', value: distanceParts(s.totalWaveDistanceM, units) },
-    { label: 'Paddling', value: distanceParts(s.paddleDistanceM, units) },
+    { label: 'Paddle dist.', value: distanceParts(s.paddleDistanceM, units) },
   ];
 
   return (
