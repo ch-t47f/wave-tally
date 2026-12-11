@@ -9,6 +9,7 @@ import { fmtClock, fmtDate } from '@/lib/format';
 import { loadSession, updateSession, type StoredSession } from '@/lib/storage';
 import { useUnits } from '@/lib/units';
 import DetectionSettings from './DetectionSettings';
+import { PageLoader, RackUp } from './Loader';
 import SpeedChart from './SpeedChart';
 import ShareSection from './ShareSection';
 import SummaryCards from './SummaryCards';
@@ -18,7 +19,11 @@ import WaveTable from './WaveTable';
 
 const SessionMap = dynamic(() => import('./SessionMap'), {
   ssr: false,
-  loading: () => <div className="tile h-[24rem] w-full lg:h-[30rem]" />,
+  loading: () => (
+    <div className="tile flex h-[24rem] w-full items-center justify-center lg:h-[30rem]">
+      <RackUp size={48} />
+    </div>
+  ),
 });
 
 export default function SessionView({ id }: { id: string }) {
@@ -29,7 +34,7 @@ export default function SessionView({ id }: { id: string }) {
     loadSession(id).then((s) => setSession(s ?? null), () => setSession(null));
   }, [id]);
 
-  if (session === undefined) return <p className="body text-ink-muted">Loading session…</p>;
+  if (session === undefined) return <PageLoader />;
   if (session === null) {
     return (
       <div className="tile space-y-4 p-6">

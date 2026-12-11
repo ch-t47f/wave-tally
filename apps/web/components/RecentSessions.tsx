@@ -5,6 +5,7 @@ import { use, useEffect, useState } from 'react';
 import { browser } from 'react-dom';
 import { fmtDate, fmtDuration } from '@/lib/format';
 import { deleteSession, listSessions, type SessionMeta } from '@/lib/storage';
+import { RackUp } from './Loader';
 
 export default function RecentSessions() {
   use(browser('Recent sessions are stored in this browser.'));
@@ -14,7 +15,14 @@ export default function RecentSessions() {
     listSessions().then(setSessions, () => setSessions([]));
   }, []);
 
-  if (!sessions || sessions.length === 0) return null;
+  if (!sessions) {
+    return (
+      <div className="flex justify-center py-6">
+        <RackUp size={48} />
+      </div>
+    );
+  }
+  if (sessions.length === 0) return null;
 
   return (
     <section className="space-y-3">

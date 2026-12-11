@@ -181,6 +181,82 @@ body {
   }
 }
 
+/* --- Loader (design system components/Loader): stamping only, no fades, instant cuts. --- */
+.loader {
+  --rack-block: var(--ink);
+  --rack-board: var(--glass);
+}
+[data-theme="dark"] .loader {
+  --rack-block: var(--glass);
+  --rack-board: var(--on-glass);
+}
+/* Rack up: boards land at 150, 370, 590, 810 ms, the fifth at 1200 ms; hold to 2200 ms, cut, repeat at 2600 ms. */
+.rack-board {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation-duration: 2.6s;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+.rack-fifth {
+  transform-origin: 50% 50%;
+}
+@keyframes rack-0 {
+  0%, 5.76% { opacity: 0; transform: scale(1.18); }
+  5.77% { opacity: 1; transform: scale(1.18); }
+  9.23% { opacity: 1; transform: scale(1); }
+  84.62% { opacity: 1; transform: scale(1); }
+  84.63%, 100% { opacity: 0; transform: scale(1); }
+}
+@keyframes rack-1 {
+  0%, 14.22% { opacity: 0; transform: scale(1.18); }
+  14.23% { opacity: 1; transform: scale(1.18); }
+  17.69% { opacity: 1; transform: scale(1); }
+  84.62% { opacity: 1; transform: scale(1); }
+  84.63%, 100% { opacity: 0; transform: scale(1); }
+}
+@keyframes rack-2 {
+  0%, 22.68% { opacity: 0; transform: scale(1.18); }
+  22.69% { opacity: 1; transform: scale(1.18); }
+  26.15% { opacity: 1; transform: scale(1); }
+  84.62% { opacity: 1; transform: scale(1); }
+  84.63%, 100% { opacity: 0; transform: scale(1); }
+}
+@keyframes rack-3 {
+  0%, 31.14% { opacity: 0; transform: scale(1.18); }
+  31.15% { opacity: 1; transform: scale(1.18); }
+  34.61% { opacity: 1; transform: scale(1); }
+  84.62% { opacity: 1; transform: scale(1); }
+  84.63%, 100% { opacity: 0; transform: scale(1); }
+}
+@keyframes rack-4 {
+  0%, 46.14% { opacity: 0; transform: scale(1.18); }
+  46.15% { opacity: 1; transform: scale(1.18); }
+  49.61% { opacity: 1; transform: scale(1); }
+  84.62% { opacity: 1; transform: scale(1); }
+  84.63%, 100% { opacity: 0; transform: scale(1); }
+}
+/* Tally loader: each stroke stamps in once as it mounts. */
+@keyframes loader-stamp {
+  from {
+    transform: scale(1.18);
+  }
+}
+.loader-stamp {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: loader-stamp 90ms linear both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rack-board,
+  .loader-stamp {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Street map: basemap desaturated toward foam (RideTrack rules). Satellite stays true colour. */
 .basemap-street {
   filter: grayscale(0.85) sepia(0.15) hue-rotate(80deg) brightness(1.06) contrast(0.92);

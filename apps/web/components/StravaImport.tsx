@@ -2,6 +2,7 @@
 
 import { parseStravaLink, stravaActivityUrl, stravaExportUrl, type TrackPoint } from '@wave-tally/core';
 import { useEffect, useRef, useState } from 'react';
+import { RackUp } from './Loader';
 
 export interface StravaActivityData {
   activityId: string;
@@ -196,6 +197,7 @@ export default function StravaImport({ activityId, onActivity, onImport }: Props
           disabled={!!busy || !link.trim()}
           className="btn btn-secondary"
         >
+          {busy && <RackUp size={20} decorative />}
           {busy === 'importing' ? 'Importing from Strava…' : busy === 'resolving' ? 'Opening link…' : 'Next'}
         </button>
       </div>

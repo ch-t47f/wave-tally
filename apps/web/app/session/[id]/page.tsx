@@ -1,9 +1,10 @@
 import { Suspense } from 'react';
+import { PageLoader } from '@/components/Loader';
 import SessionView from '@/components/SessionView';
 
 export default function SessionPage({ params }: PageProps<'/session/[id]'>) {
   return (
-    <Suspense fallback={<p className="body text-ink-muted">Loading session…</p>}>
+    <Suspense fallback={<PageLoader />}>
       {params.then(({ id }) => (
         <SessionView id={id} />
       ))}
