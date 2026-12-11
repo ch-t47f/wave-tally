@@ -58,7 +58,7 @@ function isoDay(t: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Share: Instagram-sized session images in three templates, made in the browser and downloaded or shared. */
+/** Share: Instagram-sized session images in several templates, made in the browser and saved or shared. */
 export default function ShareSection({
   analysis,
   name,
@@ -200,7 +200,7 @@ export default function ShareSection({
 
           <div className="flex flex-wrap gap-3">
             <button type="button" onClick={download} disabled={!kit || busy} className="btn btn-primary">
-              Download image
+              Save
             </button>
             {canShare && (
               <button type="button" onClick={share} disabled={!kit || busy} className="btn btn-secondary">
