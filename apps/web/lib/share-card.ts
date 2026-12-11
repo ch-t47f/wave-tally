@@ -17,7 +17,7 @@ import {
   type Units,
 } from './format';
 
-export type Template = 'tally' | 'stats' | 'track' | 'receipt' | 'check' | 'tee';
+export type Template = 'tally' | 'stats' | 'track' | 'receipt' | 'check' | 'tee' | 'news';
 export type Format = 'story' | 'post' | 'square';
 
 export const TEMPLATES: { id: Template; name: string; hint: string }[] = [
@@ -27,6 +27,7 @@ export const TEMPLATES: { id: Template; name: string; hint: string }[] = [
   { id: 'receipt', name: 'Receipt', hint: 'A till receipt with a line for every wave' },
   { id: 'check', name: 'Guest check', hint: 'Your session as a restaurant bill' },
   { id: 'tee', name: 'Tee', hint: 'A surf-shop T-shirt print' },
+  { id: 'news', name: 'Front page', hint: 'Your session as the day’s top story' },
 ];
 
 export const FORMATS: { id: Format; name: string; ratio: string; w: number; h: number }[] = [
@@ -58,6 +59,8 @@ export interface CardData {
   bill: {
     longest: string;
     longestN?: number;
+    longestTime: string;
+    fastestN?: number;
     topSpeed: string;
     riding: string;
     paddled: string;
@@ -108,6 +111,8 @@ export function cardData(a: SessionAnalysis, title: string, units: Units): CardD
     bill: {
       longest: longest ? fmtDistance(longest.distanceM, units) : '–',
       longestN: longest?.index,
+      longestTime: longest ? fmtDuration(longest.durationS) : '–',
+      fastestN: fastest?.index,
       topSpeed: fastest ? fmtSpeed(fastest.maxSpeedMs, units) : '–',
       riding: fmtDuration(s.totalWaveTimeS),
       paddled: fmtDistance(s.paddleDistanceM, units),
@@ -409,7 +414,8 @@ export function drawCard(ctx: Ctx, template: Template, format: Format, d: CardDa
   else if (template === 'track') drawTrack(ctx, W, H, format, d, k);
   else if (template === 'receipt') drawReceipt(ctx, W, H, format, d, k);
   else if (template === 'check') drawCheck(ctx, W, H, format, d, k);
-  else drawTee(ctx, W, H, format, d, k);
+  else if (template === 'tee') drawTee(ctx, W, H, format, d, k);
+  else drawNews(ctx, W, H, format, d, k);
 }
 
 const TALLY_ROWS_MAX = 2;
@@ -497,9 +503,58 @@ function drawStats(ctx: Ctx, W: number, H: number, format: Format, d: CardData, 
   if (d.title) mono(ctx, k, d.title, P, y, 36, glass, inner);
 }
 
+/** The session from above: paddling dashed, rides in ink, the best ride in wax yellow (RideTrack rules). */
+function trackMap(
+  ctx: Ctx,
+  k: CardKit,
+  d: CardData,
+  box: { x: number; y: number; w: number; h: number },
+  scale = 1,
+  radius = 12,
+) {
+  const { surface, ink } = k.c;
+  ctx.fillStyle = surface;
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+  ctx.fill();
+  ctx.lineWidth = 4 * scale;
+  ctx.strokeStyle = ink;
+  ctx.stroke();
+  if (d.track.length < 2) return;
+
+  const map = fitter(d.track, box, 64 * scale);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+  ctx.clip();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Whole session: ink at 40%, dashed (paddling).
+  polyline(ctx, d.track, map);
+  ctx.globalAlpha = 0.4;
+  ctx.setLineDash([8 * scale, 12 * scale]);
+  ctx.lineWidth = 3 * scale;
+  ctx.strokeStyle = ink;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.setLineDash([]);
+  // Rides in ink, the best ride last and on top.
+  d.rides.forEach((r, i) => {
+    if (i === d.best) return;
+    polyline(ctx, r, map);
+    ctx.lineWidth = 8 * scale;
+    ctx.stroke();
+  });
+  const best = d.best !== undefined ? d.rides[d.best] : undefined;
+  if (best) bestRide(ctx, k, best, map, 12 * scale);
+  ctx.restore();
+
+  mono(ctx, k, 'N ↑', box.x + box.w - 28 * scale, box.y + 52 * scale, 26 * scale, ink, 120, 'right');
+}
+
 /** Foam ground: the whole session drawn out, rides in ink, the best ride in wax yellow. */
 function drawTrack(ctx: Ctx, W: number, H: number, format: Format, d: CardData, k: CardKit) {
-  const { foam, surface, ink } = k.c;
+  const { foam, ink } = k.c;
   const inner = W - 2 * P;
   ctx.fillStyle = foam;
   ctx.fillRect(0, 0, W, H);
@@ -529,43 +584,8 @@ function drawTrack(ctx: Ctx, W: number, H: number, format: Format, d: CardData, 
   y -= cap + 48;
 
   const box = { x: P, y: P + S + 48, w: inner, h: y - (P + S + 48) };
-  if (box.h < 160 || d.track.length < 2) return;
-  ctx.fillStyle = surface;
-  ctx.beginPath();
-  ctx.roundRect(box.x, box.y, box.w, box.h, 12);
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = ink;
-  ctx.stroke();
-
-  const map = fitter(d.track, box, 64);
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(box.x, box.y, box.w, box.h, 12);
-  ctx.clip();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  // Whole session: ink at 40%, dashed (paddling).
-  polyline(ctx, d.track, map);
-  ctx.globalAlpha = 0.4;
-  ctx.setLineDash([8, 12]);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = ink;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.setLineDash([]);
-  // Rides in ink, the best ride last and on top.
-  d.rides.forEach((r, i) => {
-    if (i === d.best) return;
-    polyline(ctx, r, map);
-    ctx.lineWidth = 8;
-    ctx.stroke();
-  });
-  const best = d.best !== undefined ? d.rides[d.best] : undefined;
-  if (best) bestRide(ctx, k, best, map, 12);
-  ctx.restore();
-
-  mono(ctx, k, 'N ↑', box.x + box.w - 28, box.y + 52, 26, ink, 120, 'right');
+  if (box.h < 160) return;
+  trackMap(ctx, k, d, box);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1073,4 +1093,222 @@ function drawTee(ctx: Ctx, W: number, H: number, format: Format, d: CardData, k:
   }
 
   mono(ctx, k, SHARE_URL, cx, footer, 26, glass, W - 2 * P, 'center');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Newspaper front page
+
+function wrapLines(ctx: Ctx, text: string, maxW: number) {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > maxW) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** The story, written from the numbers. Dry newspaper voice, no exclamation marks. */
+function article(d: CardData) {
+  const when = new Date(d.startMs);
+  const day = when.toLocaleDateString(undefined, { weekday: 'long' });
+  const hour = when.getHours();
+  const part = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  const place = d.title || 'A local break';
+  const b = d.bill;
+  const paras = [
+    d.count > 0
+      ? `${place.toUpperCase()} — A surfer logged ${d.count} ${d.count === 1 ? 'wave' : 'waves'} in ${b.inWater} in the water on ${day} ${part}, according to GPS records analysed by Wave Tally.`
+      : `${place.toUpperCase()} — A surfer spent ${b.inWater} in the water on ${day} ${part} without a single ride being counted, according to GPS records analysed by Wave Tally.`,
+  ];
+  if (b.longestN) {
+    paras.push(
+      `The longest ride of the session, wave ${b.longestN}, ran ${b.longest} in ${b.longestTime}.` +
+        (b.fastestN ? ` Wave ${b.fastestN} was the quickest, topping out at ${b.topSpeed}.` : ''),
+    );
+    paras.push(
+      `In all, ${b.riding} was spent riding and ${b.paddled} paddling between sets, a rate of ${b.perHour} waves an hour.`,
+    );
+  } else {
+    paras.push(
+      `Records show ${b.paddled} of paddling. Sources close to the surfer described the conditions as “a bit flat”.`,
+    );
+  }
+  paras.push('The ocean was not available for comment.');
+  return paras;
+}
+
+/** Newsprint ground: masthead, headline, the session as the front-page photo, a story and a numbers box. */
+function drawNews(ctx: Ctx, W: number, H: number, format: Format, d: CardData, k: CardKit) {
+  const { surface, ink, inkMuted } = k.c;
+  const M = 64;
+  const inner = W - 2 * M;
+  ctx.fillStyle = surface;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = ink;
+  const rule = (y: number, h = 2) => {
+    ctx.fillStyle = ink;
+    ctx.fillRect(M, y, inner, h);
+  };
+  const sq = format === 'square';
+  let y = M;
+
+  // Masthead with ears: the stamp on the left, the edition on the right.
+  rule(y);
+  y += 16;
+  const mh = sq ? 84 : format === 'post' ? 104 : 120;
+  const ear = mh * 0.8;
+  ctx.drawImage(k.stamp, M, y + (mh - ear) / 2, ear, ear);
+  const earW = 180;
+  mono(ctx, k, 'Late edition', W - M, y + mh / 2 - 4, 18, ink, earW, 'right');
+  mono(ctx, k, d.start, W - M, y + mh / 2 + 22, 18, inkMuted, earW, 'right');
+  let ms = mh;
+  font(ctx, k.font.display, 900, ms, 0.02);
+  const mw = ctx.measureText('THE WAVE TALLY').width;
+  const room = inner - 2 * (earW + 20);
+  if (mw > room) ms = Math.floor((ms * room) / mw);
+  font(ctx, k.font.display, 900, ms, 0.02);
+  ctx.fillStyle = ink;
+  ctx.textAlign = 'center';
+  ctx.fillText('THE WAVE TALLY', W / 2, y + mh / 2 + ms * 0.36);
+  ctx.textAlign = 'left';
+  y += mh + 10;
+  rule(y);
+  y += 12;
+
+  // Dateline.
+  const doy = Math.floor((d.startMs - new Date(new Date(d.startMs).getFullYear(), 0, 0).getTime()) / 86_400_000);
+  const dl = y + 22;
+  mono(ctx, k, `Vol. ${new Date(d.startMs).getFullYear()} · No. ${doy}`, M, dl, 19, ink, inner / 3);
+  mono(ctx, k, d.date, W / 2, dl, 19, ink, inner / 3, 'center');
+  mono(ctx, k, 'Free', W - M, dl, 19, ink, inner / 3, 'right');
+  y += 36;
+  rule(y, 5);
+  rule(y + 9, 2);
+  y += 11 + (sq ? 22 : 30);
+
+  // Kicker, headline, subhead.
+  mono(ctx, k, `Surf report · ${d.title || 'Local break'}`, M, y + 20, 22, inkMuted, inner);
+  y += 20 + (sq ? 14 : 20);
+  const head =
+    d.count === 0
+      ? 'NO WAVES COUNTED IN DRAWN-OUT SESSION'
+      : `LOCAL SURFER CATCHES ${d.count === 1 ? 'ONE WAVE' : `${d.count} WAVES`}`;
+  let hs = sq ? 104 : format === 'post' ? 124 : 148;
+  let lines: string[] = [];
+  for (; hs > 48; hs -= 4) {
+    font(ctx, k.font.display, 900, hs, 0.01);
+    lines = wrapLines(ctx, head, inner);
+    if (lines.length <= 2 && lines.every((l) => ctx.measureText(l).width <= inner)) break;
+  }
+  ctx.fillStyle = ink;
+  lines.forEach((l, i) => ctx.fillText(l, M, y + hs * 0.78 + i * hs * 0.9));
+  y += lines.length * hs * 0.9 + (sq ? 12 : 20);
+
+  if (d.bill.longestN) {
+    const ss = sq ? 28 : 34;
+    font(ctx, k.font.sans, 600, ss);
+    ctx.fillStyle = ink;
+    const sub = `Longest ride runs ${d.bill.longest} as top speed hits ${d.bill.topSpeed}`;
+    const sl = wrapLines(ctx, sub, inner).slice(0, 2);
+    sl.forEach((l, i) => ctx.fillText(l, M, y + ss + i * ss * 1.25));
+    y += sl.length * ss * 1.25 + (sq ? 18 : 26);
+  }
+  rule(y);
+  y += sq ? 22 : 28;
+
+  // Footer.
+  const footY = H - M;
+  rule(footY - 40);
+  mono(ctx, k, `Continued at ${SHARE_URL}`, W / 2, footY, 20, ink, inner, 'center');
+  const bottom = footY - 40 - (sq ? 22 : 28);
+
+  // Front-page photo: the session from above, with a caption.
+  const capH = 34;
+  const photo = (x: number, top: number, w: number, h: number) => {
+    trackMap(ctx, k, d, { x, y: top, w, h: h - capH }, 0.75, 0);
+    font(ctx, k.font.sans, 400, 19);
+    ctx.fillStyle = inkMuted;
+    const cap = d.bill.longestN
+      ? `The session from above. Wave ${d.bill.longestN}, the longest of the day, in yellow.`
+      : 'The session from above.';
+    ctx.fillText(ellipsize(ctx, cap, w), x, top + h - 8);
+  };
+
+  // By the numbers: label in mono, value in Londrina, rules between.
+  const numbers = (x: number, top: number, w: number, h: number) => {
+    font(ctx, k.font.display, 900, 32, 0.02);
+    ctx.fillStyle = ink;
+    ctx.fillText('BY THE NUMBERS', x, top + 28);
+    ctx.fillRect(x, top + 42, w, 5);
+    const items: [string, string][] = [
+      ['Waves', String(d.count)],
+      ['Longest ride', d.bill.longest],
+      ['Top speed', d.bill.topSpeed],
+      ['In the water', d.bill.inWater],
+      ['Paddled', d.bill.paddled],
+      ['Waves an hour', d.bill.perHour],
+    ];
+    const ih = 86;
+    let iy = top + 50;
+    for (const [label, value] of items) {
+      if (iy + ih > top + h) break;
+      mono(ctx, k, label, x, iy + 28, 17, inkMuted, w);
+      font(ctx, k.font.display, 900, 44, 0.01);
+      ctx.fillStyle = ink;
+      ctx.fillText(ellipsize(ctx, value.toUpperCase(), w), x, iy + 72);
+      iy += ih;
+      if (iy + ih <= top + h) ctx.fillRect(x, iy - 4, w, 1.5);
+    }
+  };
+
+  const gap = 32;
+  if (sq) {
+    const pw = Math.round(inner * 0.6);
+    photo(M, y, pw, bottom - y);
+    ctx.fillStyle = ink;
+    ctx.fillRect(M + pw + gap / 2 - 1, y, 2, bottom - y);
+    numbers(M + pw + gap, y, inner - pw - gap, bottom - y);
+    return;
+  }
+
+  const ph = Math.round((bottom - y) * (format === 'story' ? 0.46 : 0.42));
+  photo(M, y, inner, ph);
+  y += ph + 24;
+  rule(y);
+  y += 24;
+
+  // Two columns of story, then the numbers box.
+  const colW = (inner - 2 * gap) / 3;
+  const fs = format === 'story' ? 25 : 21;
+  const lh = fs * 1.42;
+  mono(ctx, k, 'By Wave Tally staff', M, y + 18, 17, inkMuted, colW);
+  const textTop = y + 36;
+  font(ctx, k.font.sans, 400, fs);
+  const flow: string[] = [];
+  article(d).forEach((p, i) => {
+    if (i > 0) flow.push('');
+    flow.push(...wrapLines(ctx, p, colW));
+  });
+  const perCol0 = Math.floor((bottom - textTop) / lh);
+  const perCol1 = Math.floor((bottom - y) / lh);
+  const shown = flow.slice(0, perCol0 + perCol1);
+  if (flow.length > shown.length && shown.length)
+    shown[shown.length - 1] = `${shown[shown.length - 1]!.replace(/\S+$/, '')}…`;
+  ctx.fillStyle = ink;
+  shown.forEach((l, i) => {
+    const col = i < perCol0 ? 0 : 1;
+    const row = col === 0 ? i : i - perCol0;
+    const top = col === 0 ? textTop : y;
+    if (col === 1 && row === 0 && l === '') return;
+    ctx.fillText(l, M + col * (colW + gap), top + fs + row * lh);
+  });
+  ctx.fillStyle = ink;
+  ctx.fillRect(M + colW + gap / 2 - 1, y, 2, bottom - y);
+  ctx.fillRect(M + 2 * colW + 1.5 * gap - 1, y, 2, bottom - y);
+  numbers(M + 2 * (colW + gap), y, colW, bottom - y);
 }
