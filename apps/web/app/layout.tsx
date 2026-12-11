@@ -9,9 +9,15 @@ const londrina = Londrina_Solid({ weight: ['900'], subsets: ['latin'], variable:
 const dmSans = DM_Sans({ weight: ['400', '600'], subsets: ['latin'], variable: '--font-dm-sans' });
 const dmMono = DM_Mono({ weight: ['500'], subsets: ['latin'], variable: '--font-dm-mono' });
 
+const description = 'Count every ride. Upload a surf session’s GPS file and see how many waves you caught, how long and how fast.';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE.url),
   title: 'Wave Tally',
-  description: 'Count every ride. Upload a surf session’s GPS file and see how many waves you caught, how long and how fast.',
+  description,
+  // Link previews (iMessage, WhatsApp, Slack…); the image comes from app/opengraph-image.tsx.
+  openGraph: { type: 'website', siteName: SITE.name, title: 'Wave Tally', description, url: '/' },
+  twitter: { card: 'summary_large_image', title: 'Wave Tally', description },
 };
 
 /** Follow the OS light/dark setting before first paint (tokens switch on data-theme). */
