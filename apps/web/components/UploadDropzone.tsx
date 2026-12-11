@@ -124,11 +124,11 @@ export default function UploadDropzone() {
           className="focus-ring font-semibold text-ink underline underline-offset-[3px] disabled:opacity-50"
           disabled={busy}
           onClick={async () => {
-            const text = await fetch('/sample-session.gpx').then((r) => r.text());
-            void handleFile(new File([text], 'sample-session.gpx'), false);
+            const text = await fetch('/demo-session.gpx').then((r) => r.text());
+            void handleFile(new File([text], 'kaisers-demo.gpx'), false);
           }}
         >
-          Try a simulated sample session
+          Try a real session from Kaisers, Waikiki
         </button>
       </p>
     </section>

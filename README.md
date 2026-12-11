@@ -34,7 +34,6 @@ npm install
 npm run dev          # web app on http://localhost:3000
 npm test             # core unit tests + real-fixture accuracy check
 npm run build        # typecheck core, production build of web
-npm run sample -w @wave-tally/core -- apps/web/public/sample-session.gpx   # regenerate the simulated sample
 ```
 
 ## How wave detection works (v1 heuristic)

@@ -12,8 +12,7 @@
     "build": "tsc --noEmit -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "sample": "tsx scripts/make-sample.ts"
+    "test:watch": "vitest"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1"

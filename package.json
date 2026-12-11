@@ -10,7 +10,6 @@
     "build": "npm run build -w @wave-tally/core && npm run build -w web",
     "test": "npm test -w @wave-tally/core",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "sample": "npm run sample -w @wave-tally/core --",
     "sync-design": "D=design/wave-tally-design-system && cp $D/tokens.css apps/web/app/tokens.css && cp $D/assets/logos/wave-tally-stamp.svg $D/assets/logos/wave-tally-stamp-reverse.svg apps/web/public/brand/ && cp $D/assets/logos/wave-tally-app-icon.svg apps/web/app/icon.svg"
   },
   "devDependencies": {
