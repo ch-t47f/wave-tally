@@ -164,8 +164,8 @@ function SessionDetails({ session }: { session: StoredSession }) {
         }}
       />
 
-      <SpeedChart analysis={analysis} units={units} selected={sel} onSelect={select} />
       <Timeline analysis={analysis} selected={sel} onSelect={select} />
+      <SpeedChart analysis={analysis} units={units} selected={sel} onSelect={select} />
 
       <ShareSection analysis={analysis} name={session.name} units={units} />
     </div>
