@@ -40,12 +40,34 @@ const toMeta = (s: StoredSession): SessionMeta => ({
   stravaActivityId: s.stravaActivityId,
 });
 
+let persistRequest: Promise<boolean> | undefined;
+
+/**
+ * Ask the browser to keep this site's storage instead of clearing it under storage pressure or,
+ * in Safari, after 7 days without a visit. Browsers decide for themselves (Chrome and Safari use
+ * heuristics, Firefox may ask the user), so this can't be relied on. Runs at most once per page load.
+ */
+export function requestPersistentStorage(): Promise<boolean> {
+  persistRequest ??= (async () => {
+    const storage = typeof navigator === 'undefined' ? undefined : navigator.storage;
+    if (!storage?.persist) return false;
+    try {
+      return (await storage.persisted()) || (await storage.persist());
+    } catch {
+      return false;
+    }
+  })();
+  return persistRequest;
+}
+
 export async function saveSession(session: StoredSession): Promise<void> {
   await set(key(session.id), session);
   await update<SessionMeta[]>(INDEX_KEY, (index = []) => [
     toMeta(session),
     ...index.filter((s) => s.id !== session.id),
   ]);
+  // Now there's something worth keeping. Don't wait on the answer.
+  void requestPersistentStorage();
 }
 
 export function loadSession(id: string): Promise<StoredSession | undefined> {

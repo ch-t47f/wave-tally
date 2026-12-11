@@ -25,9 +25,10 @@ export default function PrivacyPage() {
       </p>
       <p>
         Sessions you analyse are saved in your browser&apos;s own storage (IndexedDB) so you can open them again. They
-        stay on that device and browser. They aren&apos;t backed up or synced, and we can&apos;t see them. You can
-        delete a session from the list on the home page, or clear everything by clearing this site&apos;s data in your
-        browser settings.
+        stay on that device and browser. They aren&apos;t backed up or synced, and we can&apos;t see them. We ask your
+        browser to keep them rather than clear them automatically, though browsers decide for themselves. You can delete
+        a session from the list on the home page, or clear everything by clearing this site&apos;s data in your browser
+        settings.
       </p>
 
       <h2>Strava</h2>
