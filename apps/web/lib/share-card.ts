@@ -17,7 +17,7 @@ import {
   type Units,
 } from './format';
 
-export type Template = 'tally' | 'stats' | 'track' | 'receipt' | 'check' | 'tee' | 'news';
+export type Template = 'tally' | 'stats' | 'track' | 'receipt' | 'check' | 'news';
 export type Format = 'story' | 'post' | 'square';
 
 export const TEMPLATES: { id: Template; name: string; hint: string }[] = [
@@ -26,7 +26,6 @@ export const TEMPLATES: { id: Template; name: string; hint: string }[] = [
   { id: 'track', name: 'Track', hint: 'Your whole session drawn out' },
   { id: 'receipt', name: 'Receipt', hint: 'A till receipt with a line for every wave' },
   { id: 'check', name: 'Guest check', hint: 'Your session as a restaurant bill' },
-  { id: 'tee', name: 'Tee', hint: 'A surf-shop T-shirt print' },
   { id: 'news', name: 'Front page', hint: 'Your session as the day’s top story' },
 ];
 
@@ -132,7 +131,6 @@ export function cardData(a: SessionAnalysis, title: string, units: Units): CardD
 export interface CardKit {
   c: {
     glass: string;
-    glassStrong: string;
     foam: string;
     surface: string;
     paper: string;
@@ -163,7 +161,6 @@ export async function loadKit(): Promise<CardKit> {
   const v = (name: string) => cs.getPropertyValue(name).trim();
   const c = {
     glass: v('--glass'),
-    glassStrong: v('--glass-strong'),
     foam: v('--foam'),
     surface: v('--surface'),
     paper: v('--paper'),
@@ -235,7 +232,6 @@ function count(
   maxSize: number,
   maxW: number,
   colour: string,
-  centre = false,
 ) {
   const word = n === 1 ? 'WAVE' : 'WAVES';
   const measure = (size: number) => {
@@ -247,7 +243,6 @@ function count(
   let size = maxSize;
   const w = measure(size);
   if (w > maxW) size = Math.floor((size * maxW) / w);
-  if (centre) x -= measure(size) / 2;
   ctx.fillStyle = colour;
   font(ctx, k.font.display, 900, size, 0.01);
   ctx.fillText(String(n), x, baseline);
@@ -414,7 +409,6 @@ export function drawCard(ctx: Ctx, template: Template, format: Format, d: CardDa
   else if (template === 'track') drawTrack(ctx, W, H, format, d, k);
   else if (template === 'receipt') drawReceipt(ctx, W, H, format, d, k);
   else if (template === 'check') drawCheck(ctx, W, H, format, d, k);
-  else if (template === 'tee') drawTee(ctx, W, H, format, d, k);
   else drawNews(ctx, W, H, format, d, k);
 }
 
@@ -906,193 +900,6 @@ function drawCheck(ctx: Ctx, W: number, H: number, format: Format, d: CardData, 
   ctx.restore();
 
   if (format === 'story') mono(ctx, k, 'Paid in full', W / 2, H - 92, 30, glass, W - 2 * P, 'center');
-}
-
-// ---------------------------------------------------------------------------------------------
-// T-shirt print
-
-/** Text set around a circle: along the top (reading clockwise) or the bottom (reading left to right). */
-function arcText(
-  ctx: Ctx,
-  text: string,
-  cx: number,
-  cy: number,
-  r: number,
-  size: number,
-  family: string,
-  colour: string,
-  bottom: boolean,
-) {
-  const spacing = size * 0.12;
-  let fs = size;
-  const widths = () => {
-    ctx.font = `900 ${fs}px ${family}`;
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    return [...text].map((ch) => ctx.measureText(ch).width + spacing);
-  };
-  let ws = widths();
-  // Keep the lettering within about 200 degrees of the circle.
-  const total = ws.reduce((a, b) => a + b, 0) - spacing;
-  if (total / r > (200 * Math.PI) / 180) {
-    fs = Math.floor((fs * ((200 * Math.PI) / 180) * r) / total);
-    ws = widths();
-  }
-  const sweep = (ws.reduce((a, b) => a + b, 0) - spacing) / r;
-  ctx.fillStyle = colour;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  let a = bottom ? Math.PI / 2 + sweep / 2 : -Math.PI / 2 - sweep / 2;
-  [...text].forEach((ch, i) => {
-    const half = (ws[i]! - spacing) / 2 / r;
-    a += bottom ? -half : half;
-    ctx.save();
-    ctx.translate(cx + r * Math.cos(a), cy + r * Math.sin(a));
-    ctx.rotate(bottom ? a - Math.PI / 2 : a + Math.PI / 2);
-    ctx.fillText(ch, 0, 0);
-    ctx.restore();
-    a += bottom ? -(half + spacing / r) : half + spacing / r;
-  });
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-}
-
-/** Ink ground like a black tee: a round badge with a wax-yellow sunset, the count, and a ribbon with the spot. */
-function drawTee(ctx: Ctx, W: number, H: number, format: Format, d: CardData, k: CardKit) {
-  const { glass, glassStrong, foam, ink, signal } = k.c;
-  ctx.fillStyle = ink;
-  ctx.fillRect(0, 0, W, H);
-
-  const R = format === 'square' ? 230 : format === 'post' ? 280 : 380;
-  const countSize = format === 'square' ? 150 : format === 'post' ? 190 : 290;
-  const ribbonH = format === 'square' ? 84 : format === 'post' ? 104 : 124;
-  const tSize = format === 'story' ? 100 : 64;
-  const showTally = format !== 'square' && d.count > 0 && tallyLayout(d.count, tSize, W - 2 * P).rows <= 2;
-  const tally0 = tallyLayout(d.count, tSize, W - 2 * P);
-  const gap = format === 'square' ? 36 : format === 'post' ? 52 : 72;
-
-  // Stack: badge, count, ribbon, tally; centred in the space above the footer.
-  const cap = countSize * 0.74;
-  const stackH = 2 * R + gap + cap + gap + ribbonH * 1.26 + (showTally ? gap + tally0.height : 0);
-  const footer = H - P;
-  let y = Math.max(P, (footer - 60 - stackH) / 2 + 10);
-
-  // Badge.
-  const cx = W / 2;
-  const cy = y + R;
-  const band = R * 0.24;
-  ctx.fillStyle = foam;
-  ctx.beginPath();
-  ctx.arc(cx, cy, R, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = ink;
-  ctx.beginPath();
-  ctx.arc(cx, cy, R - 8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = foam;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(cx, cy, R - band, 0, Math.PI * 2);
-  ctx.stroke();
-  const textR = R - band / 2 - 4;
-  arcText(ctx, 'WAVE TALLY · COUNT EVERY RIDE', cx, cy, textR, band * 0.62, k.font.display, foam, false);
-  arcText(ctx, d.date.toUpperCase(), cx, cy, textR, band * 0.5, k.font.mono, glass, true);
-  // Two stars where the lettering meets.
-  font(ctx, k.font.display, 900, band * 0.5);
-  ctx.fillStyle = signal;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('★', cx - textR, cy);
-  ctx.fillText('★', cx + textR, cy);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-
-  // Sunset: the one wax-yellow shape, banded in ink across its lower half.
-  const sun = (R - band) * 0.78;
-  const sy = cy + sun * 0.12;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, sy, sun, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.fillStyle = signal;
-  ctx.fillRect(cx - sun, sy - sun, sun * 2, sun * 2);
-  ctx.fillStyle = ink;
-  [
-    [0.12, 0.06],
-    [0.32, 0.08],
-    [0.54, 0.1],
-    [0.78, 0.13],
-  ].forEach(([at, h]) => ctx.fillRect(cx - sun, sy + sun * at!, sun * 2, sun * h!));
-  ctx.restore();
-
-  // The brand's wave stroke breaking across the sun.
-  const ww = sun * 2.3;
-  const wh = sun * 0.9;
-  const wx = cx - ww / 2;
-  const wy = sy - wh * 0.15;
-  const wave = new Path2D(
-    `M${wx} ${wy + wh * 0.72} C${wx + ww * 0.3} ${wy + wh * 0.4} ${wx + ww * 0.45} ${wy + wh * 0.85} ${wx + ww * 0.65} ${wy + wh * 0.5} S${wx + ww * 0.9} ${wy + wh * 0.25} ${wx + ww} ${wy + wh * 0.22}`,
-  );
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, R - band - 2, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = sun * 0.3;
-  ctx.stroke(wave);
-  ctx.strokeStyle = foam;
-  ctx.lineWidth = sun * 0.14;
-  ctx.stroke(wave);
-  ctx.restore();
-  y = cy + R + gap;
-
-  // Count.
-  count(ctx, k, d.count, cx, y + cap, countSize, W - 2 * P, foam, true);
-  y += cap + gap;
-
-  // Ribbon with the spot name, tails folded behind.
-  const label = (d.title || 'Surf session').toUpperCase();
-  let rs = ribbonH * 0.58;
-  font(ctx, k.font.display, 900, rs, 0.03);
-  const maxText = W - 2 * P - 220;
-  const tw0 = ctx.measureText(label).width;
-  if (tw0 > maxText) {
-    rs = Math.max(ribbonH * 0.36, Math.floor((rs * maxText) / tw0));
-    font(ctx, k.font.display, 900, rs, 0.03);
-  }
-  const text = ellipsize(ctx, label, maxText);
-  const rw = ctx.measureText(text).width + 100;
-  const rx = cx - rw / 2;
-  const tail = ribbonH * 0.7;
-  const drop = ribbonH * 0.26;
-  ctx.fillStyle = glassStrong;
-  for (const side of [-1, 1]) {
-    const edge = side < 0 ? rx + 30 : rx + rw - 30;
-    const out = edge + side * (tail + 30);
-    ctx.beginPath();
-    ctx.moveTo(edge, y + drop);
-    ctx.lineTo(out, y + drop);
-    ctx.lineTo(out - side * tail * 0.35, y + drop + ribbonH / 2);
-    ctx.lineTo(out, y + drop + ribbonH);
-    ctx.lineTo(edge, y + drop + ribbonH);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.fillStyle = glass;
-  ctx.fillRect(rx, y, rw, ribbonH);
-  ctx.fillStyle = ink;
-  ctx.textAlign = 'center';
-  ctx.fillText(text, cx, y + ribbonH / 2 + rs * 0.36);
-  ctx.textAlign = 'left';
-  y += ribbonH + drop + gap;
-
-  if (showTally) {
-    const groups = Math.min(Math.ceil(d.count / 5), tally0.perRow);
-    const tw = groups * tally0.w + (groups - 1) * tally0.gap;
-    tally(ctx, d.count, cx - tw / 2, y, tSize, W - 2 * P, undefined, foam, k);
-  }
-
-  mono(ctx, k, SHARE_URL, cx, footer, 26, glass, W - 2 * P, 'center');
 }
 
 // ---------------------------------------------------------------------------------------------
