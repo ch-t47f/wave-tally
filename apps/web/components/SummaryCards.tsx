@@ -19,15 +19,13 @@ export default function SummaryCards({ analysis, units }: { analysis: SessionAna
     { label: 'Longest ride', value: longest ? distanceParts(longest.distanceM, units) : none, note: longest && `Wave ${longest.index}` },
     { label: 'Top speed', value: fastest ? speedParts(fastest.maxSpeedMs, units) : none, note: fastest && `Wave ${fastest.index}` },
     { label: 'In the water', value: hoursParts(s.inWaterS) },
-    { label: 'Waves per hour', value: [s.wavesPerHour.toFixed(1), ''] },
-    { label: 'Average ride', value: s.waveCount ? secondsParts(s.avgWaveDurationS) : none, note: s.waveCount ? `${distanceParts(s.avgWaveDistanceM, units).join(' ')} on average` : undefined },
     { label: 'Riding time', value: secondsParts(s.totalWaveTimeS) },
     { label: 'Distance on waves', value: distanceParts(s.totalWaveDistanceM, units) },
     { label: 'Paddling', value: distanceParts(s.paddleDistanceM, units) },
   ];
 
   return (
-    <section aria-label="Session stats" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section aria-label="Session stats" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
       {stats.map((st) => (
         <div key={st.label} className="tile p-3">
           <div className="label uppercase text-ink-muted">{st.label}</div>
