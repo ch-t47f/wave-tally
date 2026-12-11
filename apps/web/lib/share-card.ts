@@ -39,6 +39,13 @@ export const SHARE_URL = 'wavetally.the47thfloor.com';
 
 type XY = [number, number];
 
+/** Web Mercator in pixels at zoom 20 (x east, y south): true shapes and directions at surf-spot scale. */
+const WORLD = 256 * 2 ** 20;
+function mercator(lat: number, lon: number): XY {
+  const s = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
+  return [((lon + 180) / 360) * WORLD, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * WORLD];
+}
+
 export interface CardData {
   title: string;
   date: string;
@@ -49,6 +56,8 @@ export interface CardData {
   track: XY[];
   rides: XY[][];
   bestLine?: string;
+  /** Estimated coast for the map illustration: unit vector toward the beach, and a point on the shoreline. */
+  shore?: { dir: XY; at: XY };
   stats: { label: string; value: [string, string] }[];
   /** For the bill templates: every wave, and session totals as display strings. */
   waves: { n: number; time: string; dist: string }[];
@@ -68,15 +77,40 @@ export interface CardData {
   };
 }
 
+/**
+ * Where the beach is, as the detector sees it: rides head shoreward (`shoreBearing`, or the rides'
+ * mean heading), and the shoreline sits just past the furthest ride end (like the land trim in core).
+ */
+function estimateShore(a: SessionAnalysis, rides: XY[][]): CardData['shore'] {
+  let bearing = a.shoreBearing;
+  if (bearing === undefined && a.waves.length > 0) {
+    const sx = a.waves.reduce((t, w) => t + Math.sin((w.bearing * Math.PI) / 180), 0);
+    const sy = a.waves.reduce((t, w) => t + Math.cos((w.bearing * Math.PI) / 180), 0);
+    if (Math.hypot(sx, sy) > 0.3 * a.waves.length) bearing = (Math.atan2(sx, sy) * 180) / Math.PI;
+  }
+  if (bearing === undefined) return undefined;
+  const rad = (bearing * Math.PI) / 180;
+  const dir: XY = [Math.sin(rad), -Math.cos(rad)]; // world y points south
+  let best: XY | undefined;
+  let far = -Infinity;
+  for (const r of rides) {
+    const end = r[r.length - 1];
+    if (!end) continue;
+    const along = end[0] * dir[0] + end[1] * dir[1];
+    if (along > far) {
+      far = along;
+      best = end;
+    }
+  }
+  if (!best) return undefined;
+  const lat = a.samples[0]?.lat ?? 0;
+  const perMetre = WORLD / (40_075_017 * Math.cos((lat * Math.PI) / 180));
+  return { dir, at: [best[0] + dir[0] * 15 * perMetre, best[1] + dir[1] * 15 * perMetre] };
+}
+
 export function cardData(a: SessionAnalysis, title: string, units: Units): CardData {
   const { samples, waves, summary: s } = a;
-  const lat0 = samples[0]?.lat ?? 0;
-  const lon0 = samples[0]?.lon ?? 0;
-  const kx = Math.cos((lat0 * Math.PI) / 180) * 111_320;
-  const project = (i: number): XY => {
-    const p = samples[i]!;
-    return [(p.lon - lon0) * kx, -(p.lat - lat0) * 110_540];
-  };
+  const project = (i: number): XY => mercator(samples[i]!.lat, samples[i]!.lon);
   const step = Math.max(1, Math.ceil(samples.length / 4000));
   const track: XY[] = [];
   // Only the time in the water: the walk to and from the car would shrink the surf zone.
@@ -100,6 +134,7 @@ export function cardData(a: SessionAnalysis, title: string, units: Units): CardD
     date: fmtDate(s.start),
     count: s.waveCount,
     best: longest ? longest.index - 1 : undefined,
+    shore: estimateShore(a, rides),
     track,
     rides,
     bestLine: longest && `Best ride ${fmtDistance(longest.distanceM, units)} · ${fmtSpeed(longest.maxSpeedMs, units)}`,
@@ -319,10 +354,11 @@ function fitter(points: XY[], box: { x: number; y: number; w: number; h: number 
   const scale = Math.min((box.w - 2 * pad) / sw, (box.h - 2 * pad) / sh);
   const ox = box.x + (box.w - sw * scale) / 2;
   const oy = box.y + (box.h - sh * scale) / 2;
-  return (p: XY): XY => {
+  const map = (p: XY): XY => {
     const [x, y] = rot(p);
     return [ox + (x - minX) * scale, oy + (y - minY) * scale];
   };
+  return Object.assign(map, { scale, minX, minY, ox, oy });
 }
 
 function polyline(ctx: Ctx, pts: XY[], map: (p: XY) => XY) {
@@ -507,43 +543,199 @@ function trackMap(
   radius = 12,
 ) {
   const { surface, ink } = k.c;
+  const frame = () => {
+    ctx.beginPath();
+    ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+  };
+  ctx.save();
+  frame();
   ctx.fillStyle = surface;
-  ctx.beginPath();
-  ctx.roundRect(box.x, box.y, box.w, box.h, radius);
   ctx.fill();
+  ctx.clip();
+
+  // Fit the track plus a strip of beach, so the coast sits inside the frame.
+  const fitPts = d.track.slice();
+  if (d.shore && d.track.length >= 2) {
+    const [ux, uy] = d.shore.dir;
+    const along = d.track.map((p) => p[0] * ux + p[1] * uy);
+    const extent = Math.max(...along) - Math.min(...along);
+    fitPts.push([d.shore.at[0] + ux * extent * 0.3, d.shore.at[1] + uy * extent * 0.3]);
+  }
+  const map = d.track.length >= 2 ? fitter(fitPts, box, 64 * scale) : undefined;
+  if (map) {
+    topo(ctx, k, d, map, box, scale);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // Whole session: ink at 40%, dashed (paddling).
+    polyline(ctx, d.track, map);
+    ctx.globalAlpha = 0.45;
+    ctx.setLineDash([8 * scale, 12 * scale]);
+    ctx.lineWidth = 3 * scale;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
+    // Rides in ink, the best ride last and on top.
+    d.rides.forEach((r, i) => {
+      if (i === d.best) return;
+      polyline(ctx, r, map);
+      ctx.lineWidth = 8 * scale;
+      ctx.stroke();
+    });
+    const best = d.best !== undefined ? d.rides[d.best] : undefined;
+    if (best) bestRide(ctx, k, best, map, 12 * scale);
+  }
+  ctx.restore();
+
+  frame();
   ctx.lineWidth = 4 * scale;
   ctx.strokeStyle = ink;
   ctx.stroke();
-  if (d.track.length < 2) return;
+  if (map) mono(ctx, k, 'N ↑', box.x + box.w - 28 * scale, box.y + 52 * scale, 26 * scale, ink, 120, 'right');
+}
 
-  const map = fitter(d.track, box, 64 * scale);
+/** Small seeded random numbers, so a session's illustration is the same every time. */
+function rng(seed: number) {
+  let r = Math.abs(Math.floor(seed)) % 2147483647 || 1;
+  return () => (r = (r * 48271) % 2147483647) / 2147483647;
+}
+
+/** A gentle hand-drawn wobble: a few sine waves with random phases. */
+function wobble(rand: () => number, amp: number) {
+  // Broad meanders carry most of the movement; the short ones just roughen the pen line.
+  const parts = [
+    [420, 1.5],
+    [170, 0.6],
+    [55, 0.18],
+  ].map(([wl, k]) => ({ f: (Math.PI * 2) / wl!, p: rand() * Math.PI * 2, a: amp * k! }));
+  return (s: number) => parts.reduce((t, w) => t + Math.sin(s * w.f + w.p) * w.a, 0);
+}
+
+/**
+ * Hand-drawn topographic illustration under the track: land in glass at 55% with stippled sand at
+ * the shoreline, and depth-style contour lines parallel to the shore, spreading out offshore. It is
+ * drawn from the estimated shoreline, not from survey data, so it carries no depth numbers.
+ */
+function topo(
+  ctx: Ctx,
+  k: CardKit,
+  d: CardData,
+  map: ReturnType<typeof fitter>,
+  box: { x: number; y: number; w: number; h: number },
+  scale: number,
+) {
+  const { glass, ink } = k.c;
+  const rand = rng(d.startMs / 1000);
+  const diag = Math.hypot(box.w, box.h);
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
   ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(box.x, box.y, box.w, box.h, radius);
-  ctx.clip();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  // Whole session: ink at 40%, dashed (paddling).
-  polyline(ctx, d.track, map);
-  ctx.globalAlpha = 0.4;
-  ctx.setLineDash([8 * scale, 12 * scale]);
-  ctx.lineWidth = 3 * scale;
-  ctx.strokeStyle = ink;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.setLineDash([]);
-  // Rides in ink, the best ride last and on top.
-  d.rides.forEach((r, i) => {
-    if (i === d.best) return;
-    polyline(ctx, r, map);
-    ctx.lineWidth = 8 * scale;
-    ctx.stroke();
-  });
-  const best = d.best !== undefined ? d.rides[d.best] : undefined;
-  if (best) bestRide(ctx, k, best, map, 12 * scale);
-  ctx.restore();
 
-  mono(ctx, k, 'N ↑', box.x + box.w - 28 * scale, box.y + 52 * scale, 26 * scale, ink, 120, 'right');
+  const sketch = (pts: XY[], width: number, alpha: number) => {
+    // Two light passes, slightly apart, read as pencil rather than vector.
+    for (const [dx, dy, a] of [
+      [0, 0, alpha],
+      [0.8 * scale, 0.6 * scale, alpha * 0.45],
+    ] as const) {
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x + dx, y + dy) : ctx.moveTo(x + dx, y + dy)));
+      ctx.globalAlpha = a;
+      ctx.lineWidth = width;
+      ctx.strokeStyle = ink;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  if (!d.shore) {
+    // No clear shore: rings around the session, like a contour map of a reef.
+    const c = map([
+      d.track.reduce((t, p) => t + p[0], 0) / d.track.length,
+      d.track.reduce((t, p) => t + p[1], 0) / d.track.length,
+    ]);
+    for (let i = 1; ; i++) {
+      const r = 34 * scale * i ** 1.25;
+      if (r > diag) break;
+      const w = wobble(rand, Math.min(7, 2 + i * 0.6) * scale);
+      const pts: XY[] = [];
+      for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.05)
+        pts.push([c[0] + Math.cos(a) * (r + w(a * r)), c[1] + Math.sin(a) * (r + w(a * r))]);
+      sketch(pts, (i % 4 === 0 ? 2.4 : 1.4) * scale, 0.28);
+    }
+    ctx.restore();
+    return;
+  }
+
+  const [ux, uy] = d.shore.dir; // toward the beach, same in canvas space (no rotation)
+  const [tx, ty] = [-uy, ux]; // along the beach
+  const [sx, sy] = map(d.shore.at);
+  // Shift the reference so lines are centred on the box, then run them across its full diagonal.
+  const along0 = (cx - sx) * tx + (cy - sy) * ty;
+  const line = (offset: number, w: (s: number) => number): XY[] => {
+    const pts: XY[] = [];
+    for (let s = along0 - diag; s <= along0 + diag; s += 10 * scale) {
+      const o = offset + w(s);
+      pts.push([sx + tx * s - ux * o, sy + ty * s - uy * o]);
+    }
+    return pts;
+  };
+
+  // Land: past the shoreline, glass at 55%.
+  const coastWobble = wobble(rand, 9 * scale);
+  const coast = line(0, coastWobble);
+  ctx.beginPath();
+  coast.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.lineTo(coast[coast.length - 1]![0] + ux * diag * 2, coast[coast.length - 1]![1] + uy * diag * 2);
+  ctx.lineTo(coast[0]![0] + ux * diag * 2, coast[0]![1] + uy * diag * 2);
+  ctx.closePath();
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = glass;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Sand: stipple just above the waterline, thinning inland.
+  ctx.fillStyle = ink;
+  for (let i = 0; i < 700; i++) {
+    const s = along0 - diag + rand() * diag * 2;
+    const depth = -Math.log(1 - rand() * 0.98) * 18 * scale;
+    const o = coastWobble(s) - 3 * scale - depth;
+    const x = sx + tx * s - ux * o;
+    const y = sy + ty * s - uy * o;
+    if (x < box.x || x > box.x + box.w || y < box.y || y > box.y + box.h) continue;
+    ctx.globalAlpha = 0.18 + rand() * 0.2;
+    ctx.beginPath();
+    ctx.arc(x, y, (0.9 + rand() * 0.9) * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Inland hachures: short strokes along the shore, a sketched dune line.
+  const dune = wobble(rand, 10 * scale);
+  for (let s = along0 - diag; s < along0 + diag; s += (14 + rand() * 18) * scale) {
+    const o = coastWobble(s) - (70 + dune(s)) * scale;
+    const len = (6 + rand() * 8) * scale;
+    const x = sx + tx * s - ux * o;
+    const y = sy + ty * s - uy * o;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + ux * len + tx * len * 0.3, y + uy * len + ty * len * 0.3);
+    ctx.globalAlpha = 0.3;
+    ctx.lineWidth = 1.4 * scale;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Shoreline, then contours seaward, closer near the beach and wider offshore.
+  sketch(coast, 2.6 * scale, 0.75);
+  for (let i = 1; ; i++) {
+    const offset = 26 * scale * i ** 1.3;
+    if (offset > diag) break;
+    sketch(line(offset, wobble(rand, Math.min(16, 4 + i * 1.5) * scale)), (i % 4 === 0 ? 2.2 : 1.3) * scale, 0.32);
+  }
+  ctx.restore();
 }
 
 /** Foam ground: the whole session drawn out, rides in ink, the best ride in wax yellow. */

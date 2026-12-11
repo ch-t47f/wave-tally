@@ -92,8 +92,14 @@ export default function ShareSection({
   const filename = `wave-tally-${isoDay(analysis.summary.start)}-${template}-${format}.png`;
 
   async function toFile() {
-    const canvas = preview.current;
-    if (!canvas) return null;
+    if (!kit) return null;
+    // Draw a fresh full-size copy rather than trusting the preview's current frame.
+    const canvas = document.createElement('canvas');
+    canvas.width = f.w;
+    canvas.height = f.h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    drawCard(ctx, template, format, data, kit);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
     return blob && new File([blob], filename, { type: 'image/png' });
   }
