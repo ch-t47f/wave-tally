@@ -1,3 +1,5 @@
+import type { BreakMatch } from './breaks/types';
+
 /** A raw GPS fix from a GPX/TCX file. `t` is epoch milliseconds. */
 export interface TrackPoint {
   t: number;
@@ -102,6 +104,8 @@ export interface SessionSummary {
 
 export interface SessionAnalysis {
   summary: SessionSummary;
+  /** The surf break this session was at, if it's near one we know. */
+  spot?: BreakMatch;
   waves: Wave[];
   samples: Sample[];
   /** Estimated shoreward direction (deg), if enough rides to estimate it. */

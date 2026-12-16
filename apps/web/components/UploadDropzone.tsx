@@ -1,6 +1,6 @@
 'use client';
 
-import { analyzeTrack, parseTrack, type TrackPoint } from '@wave-tally/core';
+import { analyzeTrack, breakLabel, parseTrack, type TrackPoint } from '@wave-tally/core';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { newSessionId, saveSession, type SessionMeta } from '@/lib/storage';
@@ -67,9 +67,13 @@ export default function UploadDropzone() {
     setProcessing({ count: null, done: false });
     const analysis = analyzeTrack(s.points);
     const id = newSessionId();
+    const spot = analysis.spot;
     await saveSession({
       id,
       ...s,
+      // Name the session after the break when we know it; the file's own name is usually generic.
+      name: spot ? breakLabel(spot) : s.name,
+      nameFrom: spot ? 'break' : 'file',
       createdAt: Date.now(),
       start: analysis.summary.start,
       waveCount: analysis.summary.waveCount,

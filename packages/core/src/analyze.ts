@@ -1,3 +1,4 @@
+import { findBreak } from './breaks';
 import { detectWaves } from './detect';
 import { parseTrack } from './parse';
 import { preprocess } from './preprocess';
@@ -18,7 +19,8 @@ export function analyzeTrack(points: TrackPoint[], options?: Partial<DetectOptio
   if (waves.length > 0 && waves.length < 3) {
     warnings.push('Too few rides to work out which way the beach is, so paddle-outs were not filtered.');
   }
-  return { summary, waves, samples, shoreBearing, warnings, options: opts };
+  const spot = findBreak({ samples, waves, summary });
+  return { summary, ...(spot ? { spot } : {}), waves, samples, shoreBearing, warnings, options: opts };
 }
 
 /** Parse a GPX/TCX file and analyse it. */

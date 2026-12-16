@@ -13,6 +13,8 @@ export interface SessionMeta {
   inWaterS: number;
   /** Set when the file was imported from a Strava activity link. */
   stravaActivityId?: string;
+  /** Where `name` came from: the file (or Strava) or the detected surf break. Missing means 'file'. */
+  nameFrom?: 'file' | 'break';
 }
 
 export interface StoredSession extends SessionMeta {
@@ -52,6 +54,7 @@ const toMeta = (s: StoredSession): SessionMeta => ({
   waveCount: s.waveCount,
   inWaterS: s.inWaterS,
   stravaActivityId: s.stravaActivityId,
+  nameFrom: s.nameFrom,
 });
 
 let persistRequest: Promise<boolean> | undefined;
@@ -90,7 +93,7 @@ export function loadSession(id: string): Promise<StoredSession | undefined> {
 
 export async function updateSession(
   id: string,
-  patch: Partial<Pick<StoredSession, 'options' | 'waveCount' | 'inWaterS' | 'name'>>,
+  patch: Partial<Pick<StoredSession, 'options' | 'waveCount' | 'inWaterS' | 'name' | 'nameFrom'>>,
 ): Promise<void> {
   const current = await loadSession(id);
   if (!current) return;

@@ -1,6 +1,6 @@
 'use client';
 
-import { analyzeTrack, stravaActivityUrl, type DetectOptions } from '@wave-tally/core';
+import { analyzeTrack, breakLabel, stravaActivityUrl, type DetectOptions } from '@wave-tally/core';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { use, useEffect, useMemo, useState } from 'react';
@@ -62,6 +62,10 @@ function SessionDetails({ session }: { session: StoredSession }) {
   }, [session.points, overrides]);
 
   const analysis = result.analysis;
+  // Sessions saved before break detection (or before their break was listed) take the break's name.
+  const spot = analysis?.spot;
+  const renameToBreak = session.nameFrom !== 'break' && !!spot;
+  const name = renameToBreak ? breakLabel(spot) : session.name;
   useEffect(() => {
     if (!analysis) return;
     const t = setTimeout(() => {
@@ -69,10 +73,11 @@ function SessionDetails({ session }: { session: StoredSession }) {
         options: overrides,
         waveCount: analysis.summary.waveCount,
         inWaterS: analysis.summary.inWaterS,
+        ...(renameToBreak ? { name, nameFrom: 'break' as const } : {}),
       });
     }, 400);
     return () => clearTimeout(t);
-  }, [analysis, overrides, session.id]);
+  }, [analysis, overrides, session.id, renameToBreak, name]);
 
   if (!analysis) return <p role="alert">{result.error}</p>;
 
@@ -92,11 +97,12 @@ function SessionDetails({ session }: { session: StoredSession }) {
       <section className="on-glass rounded-m border-2 border-on-glass bg-glass p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="title truncate">{session.name}</h1>
+            <h1 className="title truncate">{name}</h1>
             <p className="mono mt-1">
               {fmtDate(summary.start)} · {fmtClock(summary.start)}–{fmtClock(summary.end)}
             </p>
             <p className="body-s mt-1">
+              {spot && <>{[spot.town, spot.region].filter(Boolean).join(' · ')} · </>}
               {session.filename}
               {session.stravaActivityId && (
                 <>
@@ -172,7 +178,7 @@ function SessionDetails({ session }: { session: StoredSession }) {
       <Timeline analysis={analysis} selected={sel} onSelect={select} />
       <SpeedChart analysis={analysis} units={units} selected={sel} onSelect={select} />
 
-      <ShareSection analysis={analysis} name={session.name} units={units} />
+      <ShareSection analysis={analysis} name={name} units={units} />
     </div>
   );
 }

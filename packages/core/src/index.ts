@@ -5,4 +5,5 @@ export * from './preprocess';
 export * from './detect';
 export * from './stats';
 export * from './analyze';
+export * from './breaks';
 export * from './strava';

@@ -42,6 +42,14 @@ export default function AboutPage() {
       </ul>
       <p>Every surf break is different, so you can adjust these settings on any session and watch the count update.</p>
 
+      <h2>Where you surfed</h2>
+      <p>
+        Wave Tally names each session after the surf break it was at. It takes the spot where your rides started and
+        looks for a known break within a kilometre. If the nearest one is a little further off, up to three
+        kilometres, the session is named &ldquo;Near&rdquo; that break instead. This happens in your browser too: your location isn&apos;t sent
+        anywhere. It knows California&apos;s breaks so far, using spot names and positions from Surfline.
+      </p>
+
       <h2>What it can&apos;t see</h2>
       <p>
         Wave Tally only sees your speed and direction, so it can get things wrong. A short ride in weak surf can fall
@@ -65,7 +73,7 @@ export default function AboutPage() {
       <h2>Who makes it</h2>
       <p>Wave Tally is made by {SITE.operator}.</p>
       <p>
-        Wave Tally isn&apos;t affiliated with or endorsed by Strava, Garmin, Apple or any other device or app maker.
+        Wave Tally isn&apos;t affiliated with or endorsed by Strava, Surfline, Garmin, Apple or any other device or app maker.
       </p>
     </ProsePage>
   );

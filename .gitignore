@@ -11,3 +11,6 @@ coverage/
 
 # Design systems are private: clone them into design/ (see CLAUDE.md). Not part of this repo.
 design/
+
+# Raw surf-spot lists stay local; scripts/build-breaks.mjs turns them into packages/core/src/breaks/.
+*_spots.csv
