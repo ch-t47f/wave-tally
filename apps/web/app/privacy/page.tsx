@@ -51,6 +51,11 @@ export default function PrivacyPage() {
         which analyses and saves them like an uploaded file. Our server doesn&apos;t store the activity.
       </p>
       <p>
+        If you choose from your Strava activities, our server fetches a list of your most recent activities (name,
+        sport, start time, duration, distance and whether it has GPS) and passes it straight back to your browser to
+        show. Nothing is fetched until you open the list, and our server doesn&apos;t store it.
+      </p>
+      <p>
         We only use Strava data to show your own analysis back to you. We don&apos;t share it, sell it, or use it to
         train AI models. You can disconnect at any time from the Strava panel on the home page. That deletes the cookie
         and asks Strava to revoke our access. You can also revoke access from your{' '}

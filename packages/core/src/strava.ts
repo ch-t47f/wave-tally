@@ -158,3 +158,65 @@ export function stravaStreamsToPoints(startDate: string, streams: StravaStreams)
   }
   return points;
 }
+
+/** The subset of one item of Strava's `GET /athlete/activities` response we use. */
+export interface StravaSummaryActivity {
+  id: number;
+  name?: string;
+  sport_type?: string;
+  type?: string;
+  start_date?: string;
+  elapsed_time?: number;
+  distance?: number;
+  manual?: boolean;
+  /** Recorded indoors (trainer, treadmill). */
+  trainer?: boolean;
+  start_latlng?: number[] | null;
+  map?: { summary_polyline?: string | null } | null;
+}
+
+/** An activity as listed in the activity picker. */
+export interface StravaActivitySummary {
+  /** Kept as a string: Strava ids are already 11 digits and only grow. */
+  id: string;
+  name: string;
+  /** Strava's sport type, e.g. "Surfing", "StandUpPaddling". */
+  sport: string;
+  /** Epoch milliseconds. */
+  start: number;
+  elapsedS: number;
+  distanceM: number;
+  /**
+   * False for manual, indoor and other no-distance activities, which have no track to analyse.
+   * A best guess: the import itself is what confirms a track exists.
+   */
+  hasGps: boolean;
+}
+
+/** Strava sport types that are surf sessions. */
+export const SURF_SPORTS: readonly string[] = ['Surfing'];
+
+export function isSurfActivity(a: Pick<StravaActivitySummary, 'sport'>): boolean {
+  return SURF_SPORTS.includes(a.sport);
+}
+
+export function toActivitySummary(a: StravaSummaryActivity): StravaActivitySummary {
+  const start = a.start_date ? Date.parse(a.start_date) : NaN;
+  return {
+    id: String(a.id),
+    name: a.name?.trim() || 'Untitled activity',
+    sport: a.sport_type || a.type || 'Workout',
+    start: Number.isNaN(start) ? 0 : start,
+    elapsedS: a.elapsed_time ?? 0,
+    distanceM: a.distance ?? 0,
+    // Strava omits start_latlng and the map from the list when privacy settings hide them, even
+    // though the owner can still fetch the GPS streams, so a moving distance counts too.
+    hasGps: !a.manual && !a.trainer && ((a.start_latlng?.length ?? 0) === 2 || !!a.map?.summary_polyline || (a.distance ?? 0) > 0),
+  };
+}
+
+/** "StandUpPaddling" → "Stand up paddling" (sentence case, for UI labels). */
+export function sportLabel(sport: string): string {
+  const words = sport.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

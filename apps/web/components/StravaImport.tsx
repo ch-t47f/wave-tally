@@ -3,6 +3,7 @@
 import { parseStravaLink, stravaActivityUrl, stravaExportUrl, type TrackPoint } from '@wave-tally/core';
 import { useEffect, useRef, useState } from 'react';
 import { RackUp } from './Loader';
+import StravaPicker from './StravaPicker';
 
 export interface StravaActivityData {
   activityId: string;
@@ -48,6 +49,8 @@ export default function StravaImport({ activityId, onActivity, onImport }: Props
   const [needsConnect, setNeedsConnect] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [importingId, setImportingId] = useState<string | null>(null);
   const resumed = useRef(false);
 
   useEffect(() => {
@@ -61,6 +64,7 @@ export default function StravaImport({ activityId, onActivity, onImport }: Props
     setFailedId(null);
     setNeedsConnect(null);
     setBusy('importing');
+    setImportingId(id);
     try {
       const res = await fetch(`/api/strava/activity/${id}`, { method: 'POST' });
       const data = (await res.json()) as Partial<StravaActivityData> & { error?: string; needsConnect?: boolean; notConfigured?: boolean };
@@ -69,6 +73,7 @@ export default function StravaImport({ activityId, onActivity, onImport }: Props
         return; // navigating away
       }
       if (data.needsConnect) {
+        setPicking(false);
         setNeedsConnect(id);
         setStatus((s) => (s ? { ...s, connected: false } : s));
       } else if (data.notConfigured) {
@@ -82,9 +87,11 @@ export default function StravaImport({ activityId, onActivity, onImport }: Props
       setFailedId(id);
     }
     setBusy(null);
+    setImportingId(null);
   }
 
-  // Resume after returning from "Connect with Strava" (/?strava=<id>) or show its error.
+  // Resume after returning from "Connect with Strava" (/?strava=<id>, or /?strava=pick to open
+  // the activity picker) or show its error.
   useEffect(() => {
     if (resumed.current) return;
     resumed.current = true;
@@ -96,6 +103,7 @@ export default function StravaImport({ activityId, onActivity, onImport }: Props
     // Defer so state updates happen outside the effect body.
     queueMicrotask(() => {
       if (err) setError(CALLBACK_ERRORS[err] ?? 'Connecting to Strava failed. Please try again.');
+      else if (id === 'pick') setPicking(true);
       else if (id && /^\d{1,20}$/.test(id)) void importActivity(id);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,6 +142,7 @@ export default function StravaImport({ activityId, onActivity, onImport }: Props
 
   async function disconnect() {
     await fetch('/api/strava/disconnect', { method: 'POST' }).catch(() => undefined);
+    setPicking(false);
     setStatus((s) => (s ? { ...s, connected: false, athleteName: null } : s));
   }
 
@@ -167,54 +176,85 @@ export default function StravaImport({ activityId, onActivity, onImport }: Props
   }
 
   return (
-    <form onSubmit={submit} className="space-y-2">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <label htmlFor="strava" className="body-s font-semibold">
-          Or paste a Strava activity link
-        </label>
-        {status?.connected && (
-          <span className="body-s text-ink-muted">
-            Connected to Strava{status.athleteName ? ` as ${status.athleteName}` : ''} ·{' '}
-            <button type="button" onClick={disconnect} className="focus-ring underline underline-offset-[3px]">
-              Disconnect
-            </button>
-          </span>
-        )}
-      </div>
-      <div className="flex gap-2">
-        <input
-          id="strava"
-          value={link}
-          onChange={(e) => setLink(e.target.value)}
-          placeholder="https://www.strava.com/activities/…"
-          inputMode="url"
-          autoComplete="off"
-          disabled={!!busy}
-          className="focus-ring body min-h-12 min-w-0 flex-1 rounded-m border-2 border-line bg-paper px-3 sm:min-h-11"
-        />
-        <button
-          type="submit"
-          disabled={!!busy || !link.trim()}
-          className="btn btn-secondary"
-        >
-          {busy && <RackUp size={20} decorative />}
-          {busy === 'importing' ? 'Importing from Strava…' : busy === 'resolving' ? 'Opening link…' : 'Next'}
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className="body-s font-semibold">
-          {error}
-          {failedId && (
-            <>
-              {' '}
-              <button type="button" onClick={() => onActivity(failedId)} className="font-normal underline underline-offset-[3px]">
-                Download the file by hand instead
+    <div className="space-y-3">
+      <form onSubmit={submit} className="space-y-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <label htmlFor="strava" className="body-s font-semibold">
+            Or paste a Strava activity link
+          </label>
+          {status?.connected && (
+            <span className="body-s text-ink-muted">
+              Connected to Strava{status.athleteName ? ` as ${status.athleteName}` : ''} ·{' '}
+              <button type="button" onClick={disconnect} className="focus-ring underline underline-offset-[3px]">
+                Disconnect
               </button>
-            </>
+            </span>
           )}
-        </p>
-      )}
-    </form>
+        </div>
+        <div className="flex gap-2">
+          <input
+            id="strava"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="https://www.strava.com/activities/…"
+            inputMode="url"
+            autoComplete="off"
+            disabled={!!busy}
+            className="focus-ring body min-h-12 min-w-0 flex-1 rounded-m border-2 border-line bg-paper px-3 sm:min-h-11"
+          />
+          <button
+            type="submit"
+            disabled={!!busy || !link.trim()}
+            className="btn btn-secondary"
+          >
+            {busy && <RackUp size={20} decorative />}
+            {busy === 'importing' ? 'Importing from Strava…' : busy === 'resolving' ? 'Opening link…' : 'Next'}
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="body-s font-semibold">
+            {error}
+            {failedId && (
+              <>
+                {' '}
+                <button type="button" onClick={() => onActivity(failedId)} className="font-normal underline underline-offset-[3px]">
+                  Download the file by hand instead
+                </button>
+              </>
+            )}
+          </p>
+        )}
+      </form>
+      {status?.configured &&
+        (status.connected ? (
+          picking ? (
+            <StravaPicker
+              importingId={importingId}
+              onPick={(id) => void importActivity(id)}
+              onNeedsConnect={() => {
+                setPicking(false);
+                setStatus((s) => (s ? { ...s, connected: false, athleteName: null } : s));
+              }}
+              onClose={() => setPicking(false)}
+            />
+          ) : (
+            <button type="button" onClick={() => setPicking(true)} disabled={!!busy} className="btn btn-secondary">
+              Choose from your Strava activities
+            </button>
+          )
+        ) : (
+          <div className="space-y-2">
+            <p className="body-s font-semibold">Or choose from your recent Strava activities</p>
+            <a
+              href="/api/strava/connect?pick=1"
+              className="btn focus-ring text-white"
+              style={{ background: STRAVA_ORANGE, borderColor: STRAVA_ORANGE }}
+            >
+              Connect with Strava
+            </a>
+          </div>
+        ))}
+    </div>
   );
 }
 

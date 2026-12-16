@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   };
   if (!cfg) return fail('not_configured');
 
-  const saved = await unseal<{ state: string; activity: string | null }>(req.cookies.get(STATE_COOKIE)?.value, cfg.sessionSecret);
+  const saved = await unseal<{ state: string; activity: string | null; pick?: boolean }>(req.cookies.get(STATE_COOKIE)?.value, cfg.sessionSecret);
   if (!saved || saved.state !== params.get('state')) return fail('state');
   if (params.get('error')) return fail('denied');
   const code = params.get('code');
@@ -22,7 +22,8 @@ export async function GET(req: NextRequest) {
 
   try {
     const session = await exchangeCode(code, cfg);
-    const res = NextResponse.redirect(new URL(saved.activity ? `/?strava=${saved.activity}` : '/', req.url));
+    const back = saved.activity ? `/?strava=${saved.activity}` : saved.pick ? '/?strava=pick' : '/';
+    const res = NextResponse.redirect(new URL(back, req.url));
     res.cookies.delete(STATE_COOKIE);
     await writeSession(res, session, cfg.sessionSecret);
     return res;

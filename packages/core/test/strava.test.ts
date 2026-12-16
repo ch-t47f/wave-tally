@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseStravaLink, resolveStravaShortLink, stravaExportUrl, stravaStreamsToPoints, type FetchLike } from '../src';
+import { isSurfActivity, parseStravaLink, resolveStravaShortLink, sportLabel, stravaExportUrl, stravaStreamsToPoints, toActivitySummary, type FetchLike } from '../src';
 
 describe('parseStravaLink', () => {
   it.each([
@@ -97,4 +97,55 @@ describe('stravaStreamsToPoints', () => {
   it('explains activities without GPS', () => {
     expect(() => stravaStreamsToPoints('2026-11-05T15:11:32Z', { time: { data: [0, 1] } })).toThrow(/no GPS data/);
   });
+});
+
+describe('toActivitySummary', () => {
+  it('maps a GPS surf activity', () => {
+    const a = toActivitySummary({
+      id: 21157113600,
+      name: ' Morning Surfing ',
+      sport_type: 'Surfing',
+      type: 'Surfing',
+      start_date: '2026-11-28T17:02:11Z',
+      elapsed_time: 1293,
+      distance: 1840.2,
+      manual: false,
+      start_latlng: [21.28, -157.84],
+      map: { summary_polyline: 'abc' },
+    });
+    expect(a).toEqual({
+      id: '21157113600',
+      name: 'Morning Surfing',
+      sport: 'Surfing',
+      start: Date.parse('2026-11-28T17:02:11Z'),
+      elapsedS: 1293,
+      distanceM: 1840.2,
+      hasGps: true,
+    });
+    expect(isSurfActivity(a)).toBe(true);
+  });
+
+  it('flags manual, indoor and no-distance activities as having no GPS', () => {
+    expect(toActivitySummary({ id: 1, sport_type: 'Surfing', manual: true, start_latlng: [1, 2] }).hasGps).toBe(false);
+    expect(toActivitySummary({ id: 2, sport_type: 'WeightTraining', distance: 0, start_latlng: [], map: { summary_polyline: '' } }).hasGps).toBe(false);
+    expect(toActivitySummary({ id: 3, sport_type: 'Run', trainer: true, distance: 5000 }).hasGps).toBe(false);
+  });
+
+  it('counts a privacy-hidden track (no start or map in the list) as GPS when it has distance', () => {
+    expect(toActivitySummary({ id: 4, sport_type: 'Surfing', distance: 3694, start_latlng: [], map: { summary_polyline: '' } }).hasGps).toBe(true);
+  });
+
+  it('fills in missing fields', () => {
+    const a = toActivitySummary({ id: 3, type: 'Run' });
+    expect(a).toMatchObject({ name: 'Untitled activity', sport: 'Run', start: 0, elapsedS: 0, distanceM: 0 });
+    expect(isSurfActivity(a)).toBe(false);
+  });
+});
+
+describe('sportLabel', () => {
+  it.each([
+    ['Surfing', 'Surfing'],
+    ['StandUpPaddling', 'Stand up paddling'],
+    ['Kitesurf', 'Kitesurf'],
+  ])('%s → %s', (sport, label) => expect(sportLabel(sport)).toBe(label));
 });
