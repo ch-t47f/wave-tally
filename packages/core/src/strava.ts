@@ -200,6 +200,18 @@ export function isSurfActivity(a: Pick<StravaActivitySummary, 'sport'>): boolean
   return SURF_SPORTS.includes(a.sport);
 }
 
+/** Strava sport types that are swims (some people log surfs or bodysurfs as a swim). */
+export const SWIM_SPORTS: readonly string[] = ['Swim'];
+
+/** The groups the activity picker filters by. */
+export type ActivityGroup = 'surf' | 'swim' | 'other';
+
+export function activityGroup(a: Pick<StravaActivitySummary, 'sport'>): ActivityGroup {
+  if (isSurfActivity(a)) return 'surf';
+  if (SWIM_SPORTS.includes(a.sport)) return 'swim';
+  return 'other';
+}
+
 export function toActivitySummary(a: StravaSummaryActivity): StravaActivitySummary {
   const start = a.start_date ? Date.parse(a.start_date) : NaN;
   return {

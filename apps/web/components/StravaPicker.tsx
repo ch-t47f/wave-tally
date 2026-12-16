@@ -1,6 +1,6 @@
 'use client';
 
-import { isSurfActivity, sportLabel, type StravaActivitySummary } from '@wave-tally/core';
+import { activityGroup, sportLabel, type ActivityGroup, type StravaActivitySummary } from '@wave-tally/core';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { fmtClock, fmtDate, fmtDuration } from '@/lib/format';
@@ -16,6 +16,15 @@ interface Props {
   onClose: () => void;
 }
 
+/** How many activities to show at first, and how many more each "Show more" reveals. */
+const STEP = 5;
+
+const FILTERS: { group: ActivityGroup; label: string; noneLabel: string }[] = [
+  { group: 'surf', label: 'Surf', noneLabel: 'surf sessions' },
+  { group: 'swim', label: 'Swim', noneLabel: 'swims' },
+  { group: 'other', label: 'Other', noneLabel: 'other activities' },
+];
+
 interface Page {
   activities?: StravaActivitySummary[];
   nextPage?: number | null;
@@ -25,15 +34,17 @@ interface Page {
 
 /**
  * The connected athlete's recent Strava activities, newest first, to pick one to analyse.
- * Shows surf sessions by default. Activities already analysed in this browser open their
- * saved session instead of importing again.
+ * Filtered to surf, swim or other (surf by default), 5 at a time. The server returns a page of 30
+ * per request, so "Show more" reveals the ones already loaded and only asks Strava again once they
+ * run out. Activities already analysed in this browser open their saved session instead of importing again.
  */
 export default function StravaPicker({ importingId, onPick, onNeedsConnect, onClose }: Props) {
   const [activities, setActivities] = useState<StravaActivitySummary[]>([]);
   const [nextPage, setNextPage] = useState<number | null>(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [group, setGroup] = useState<ActivityGroup>('surf');
+  const [limit, setLimit] = useState(STEP);
   /** Strava activity id → newest saved session made from it. */
   const [imported, setImported] = useState<Map<string, string>>(new Map());
 
@@ -69,23 +80,45 @@ export default function StravaPicker({ importingId, onPick, onNeedsConnect, onCl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const shown = showAll ? activities : activities.filter(isSurfActivity);
-  const hiddenCount = activities.length - shown.length;
+  const matching = activities.filter((a) => activityGroup(a) === group);
+  const filter = FILTERS.find((f) => f.group === group)!;
+  const shown = matching.slice(0, limit);
+  const hiddenCount = activities.length - matching.length;
+  /** More to show, either already loaded or on Strava's next page. */
+  const hasMore = matching.length > limit || !!nextPage;
+
+  function showMore() {
+    // Never count past what's actually listed, so each click adds at most STEP rows.
+    const next = Math.min(limit, matching.length) + STEP;
+    setLimit(next);
+    // Only go back to Strava once the activities already loaded run out.
+    if (matching.length < next && nextPage) void loadPage(nextPage);
+  }
 
   return (
     <div className="tile overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b-2 border-line px-4 py-3">
         <h3 className="title">Your Strava activities</h3>
         <div className="flex items-center gap-4">
-          <label className="body-s flex min-h-11 cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={showAll}
-              onChange={(e) => setShowAll(e.target.checked)}
-              className="focus-ring size-4 accent-[var(--ink)]"
-            />
-            Show all activity types
-          </label>
+          <div role="radiogroup" aria-label="Activity type" className="flex overflow-hidden rounded-[var(--radius-m)] border-2 border-line">
+            {FILTERS.map((f) => (
+              <button
+                key={f.group}
+                type="button"
+                role="radio"
+                aria-checked={group === f.group}
+                onClick={() => {
+                  setGroup(f.group);
+                  setLimit(STEP);
+                }}
+                className={`focus-ring body-s min-h-11 border-line px-3 font-semibold not-first:border-l-2 ${
+                  group === f.group ? 'bg-ink text-foam' : 'bg-paper text-ink hover:bg-surface'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
           <button type="button" onClick={onClose} className="btn btn-ghost min-h-0 px-2 py-1">
             Close
           </button>
@@ -97,7 +130,7 @@ export default function StravaPicker({ importingId, onPick, onNeedsConnect, onCl
           <ActivityRow
             key={a.id}
             activity={a}
-            showSport={showAll}
+            showSport={group === 'other'}
             sessionId={imported.get(a.id) ?? null}
             importing={importingId === a.id}
             disabled={!!importingId}
@@ -106,14 +139,14 @@ export default function StravaPicker({ importingId, onPick, onNeedsConnect, onCl
         ))}
       </ul>
 
-      {(loading || error || nextPage || shown.length === 0) && (
+      {(loading || error || hasMore || shown.length === 0) && (
         <div className={`space-y-3 px-4 py-3 ${shown.length > 0 ? 'border-t-2 border-line' : ''}`}>
           {!loading && !error && shown.length === 0 && (
             <p className="body-s text-ink-muted">
               {activities.length === 0
                 ? 'No activities on your Strava account yet.'
-                : `No surf sessions in your latest ${activities.length} activities.`}
-              {hiddenCount > 0 && ' Load more, or show all activity types.'}
+                : `No ${filter.noneLabel} in your latest ${activities.length} activities.`}
+              {hiddenCount > 0 && ' Show more, or try another filter.'}
             </p>
           )}
           {error && (
@@ -126,14 +159,14 @@ export default function StravaPicker({ importingId, onPick, onNeedsConnect, onCl
               <RackUp size={32} />
             </div>
           ) : (
-            (nextPage || error) && (
+            (hasMore || error) && (
               <button
                 type="button"
-                onClick={() => void loadPage(nextPage ?? 1)}
+                onClick={() => (error ? void loadPage(nextPage ?? 1) : showMore())}
                 disabled={!!importingId}
                 className="btn btn-secondary"
               >
-                {error ? 'Try again' : 'Load older activities'}
+                {error ? 'Try again' : 'Show more'}
               </button>
             )
           )}
