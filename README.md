@@ -6,12 +6,11 @@ a session summary, a map of every ride, a speed chart and a session timeline.
 Files are parsed and analysed **in the browser**; nothing is uploaded. Recent sessions are kept in
 the browser's IndexedDB.
 
-**Strava links:** paste an activity link. If you've connected Strava (once, via OAuth), the
-activity's GPS data is fetched in the background through the Strava API and analysed straight
-away. Tokens are kept only in an encrypted, httpOnly cookie in your browser; there are no
-accounts. Without a connection, or if the server has no Strava credentials, the app falls back
-to a one-click export link (`/activities/{id}/export_tcx`) you download and drop in. Mobile share
-links (`strava.app.link/…`) are resolved server-side, contacting only Strava hosts.
+**Strava:** connect Strava once (via OAuth) and choose a session from your recent activities;
+its GPS data is fetched in the background through the Strava API and analysed straight away.
+Tokens are kept only in an encrypted, httpOnly cookie in your browser; there are no accounts. If
+the server has no Strava credentials, the app falls back to a one-click export link
+(`/activities/{id}/export_tcx`) you download and drop in.
 
 ### Strava setup
 
