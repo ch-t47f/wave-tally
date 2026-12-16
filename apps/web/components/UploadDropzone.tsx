@@ -3,7 +3,7 @@
 import { analyzeTrack, parseTrack, type TrackPoint } from '@wave-tally/core';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { saveSession, type SessionMeta } from '@/lib/storage';
+import { newSessionId, saveSession, type SessionMeta } from '@/lib/storage';
 import { TallyLoader, tallyBeat } from './Loader';
 import StravaImport, { type StravaActivityData } from './StravaImport';
 
@@ -66,7 +66,7 @@ export default function UploadDropzone() {
   }) {
     setProcessing({ count: null, done: false });
     const analysis = analyzeTrack(s.points);
-    const id = crypto.randomUUID();
+    const id = newSessionId();
     await saveSession({
       id,
       ...s,
