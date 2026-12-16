@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSurfActivity, parseStravaLink, resolveStravaShortLink, sportLabel, stravaExportUrl, stravaStreamsToPoints, toActivitySummary, type FetchLike } from '../src';
+import { activityGroup, isSurfActivity, parseStravaLink, resolveStravaShortLink, sportLabel, stravaExportUrl, stravaStreamsToPoints, toActivitySummary, type FetchLike } from '../src';
 
 describe('parseStravaLink', () => {
   it.each([
@@ -123,6 +123,13 @@ describe('toActivitySummary', () => {
       hasGps: true,
     });
     expect(isSurfActivity(a)).toBe(true);
+  });
+
+  it('groups activities into surf, swim and other', () => {
+    expect(activityGroup({ sport: 'Surfing' })).toBe('surf');
+    expect(activityGroup({ sport: 'Swim' })).toBe('swim');
+    expect(activityGroup({ sport: 'Run' })).toBe('other');
+    expect(activityGroup({ sport: 'StandUpPaddling' })).toBe('other');
   });
 
   it('flags manual, indoor and no-distance activities as having no GPS', () => {

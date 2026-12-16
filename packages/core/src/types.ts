@@ -52,11 +52,11 @@ export interface DetectOptions {
 }
 
 export const DEFAULT_OPTIONS: DetectOptions = {
-  minSpeedMs: 2.5,
+  minSpeedMs: 15 / 3.6, // 15 km/h
   extendSpeedMs: 1.8,
   mergeGapS: 2,
-  minDurationS: 3,
-  minDistanceM: 15,
+  minDurationS: 10,
+  minDistanceM: 25,
   shorewardCheck: true,
   shorewardMaxDeg: 100,
   trimLand: true,

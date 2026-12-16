@@ -60,15 +60,18 @@ export function typicalSession(
   phases.push({ kind: 'paddle', seconds: 150, speed: 0.8, heading: SEA });
   for (let i = 0; i < rides; i++) {
     phases.push({ kind: 'sit', seconds: 90 + ((i * 37 + seed) % 60), speed: 0.1, heading: 0 });
-    const seconds = 8 + (i % 4) * 3;
+    // 13-22 s rides peaking at 16-23 km/h, so they clear the 15 km/h, 10 s detection defaults
+    // (measured duration is ~2 s shorter: the slow start and end fall below extendSpeedMs).
+    const seconds = 13 + (i % 4) * 3;
     const peak = 4.5 + (i % 3);
     phases.push({ kind: 'ride', seconds, peak, heading: SHORE + ((i * 23) % 50) - 25 });
     // Paddle back roughly as far as the ride went (mean of sqrt(sin) ≈ 0.87), so the line-up stays put.
     phases.push({ kind: 'paddle', seconds: Math.round((0.87 * peak * seconds) / 0.9), speed: 0.9, heading: SEA });
-    if (i < ripPaddles) phases.push({ kind: 'paddle', seconds: 12, speed: 3.2, heading: SEA });
+    // Carried out fast by a rip: quicker than the 15 km/h wave threshold, so only the shoreward check rejects it.
+    if (i < ripPaddles) phases.push({ kind: 'paddle', seconds: 14, speed: 4.6, heading: SEA });
   }
   phases.push({ kind: 'sit', seconds: 60, speed: 0.1, heading: 0 });
-  phases.push({ kind: 'ride', seconds: 10, peak: 4, heading: SHORE });
+  phases.push({ kind: 'ride', seconds: 14, peak: 5, heading: SHORE });
   phases.push({ kind: 'paddle', seconds: 60, speed: 0.8, heading: SHORE });
   if (walk) phases.push({ kind: 'walk', seconds: 120, speed: 1.4, heading: SHORE });
   return phases;
