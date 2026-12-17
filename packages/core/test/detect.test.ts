@@ -21,6 +21,14 @@ describe('wave detection on synthetic sessions', () => {
     expect(a.summary.waveCount).toBe(1);
   });
 
+  it('warns when the track never reaches riding speed', () => {
+    const slow = analyzeTrack(synthTrack([{ kind: 'paddle', seconds: 15 * 60, speed: 1.5, heading: 0 }]));
+    expect(slow.summary.waveCount).toBe(0);
+    expect(slow.warnings.some((w) => w.includes('never gets up to riding speed'))).toBe(true);
+    const a = analyzeTrack(synthTrack(typicalSession(5)));
+    expect(a.warnings.some((w) => w.includes('riding speed'))).toBe(false);
+  });
+
   it('reports sensible per-wave stats', () => {
     const a = analyzeTrack(synthTrack(typicalSession(5)));
     for (const w of a.waves) {
