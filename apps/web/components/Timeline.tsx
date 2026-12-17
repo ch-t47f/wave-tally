@@ -1,23 +1,31 @@
 'use client';
 
 import type { SessionAnalysis } from '@wave-tally/core';
-import { fmtClock, fmtClockSec, fmtDuration } from '@/lib/format';
+import { useState } from 'react';
+import { fmtClock, fmtClockSec, fmtDuration, speedUnit, type Units } from '@/lib/format';
+import SpeedChart, { PLOT_INSET } from './SpeedChart';
 
 interface Props {
   analysis: SessionAnalysis;
+  units: Units;
   selected: number | null;
   onSelect: (index: number | null) => void;
 }
 
-/** Land on paper, time in the water on glass, rides as ink strokes, the highlight in signal. */
-export default function Timeline({ analysis, selected, onSelect }: Props) {
+/**
+ * The session over time: a strip (land on paper, time in the water on glass, rides as ink strokes) with the
+ * speed chart beneath it on the same time axis. The selected or best ride is signal in both.
+ */
+export default function Timeline({ analysis, units, selected, onSelect }: Props) {
+  const [open, setOpen] = useState(false);
   const { summary: s, waves } = analysis;
   const highlight = selected ?? s.longestWaveByDistance ?? null;
   const span = Math.max(1, s.end - s.start);
   const pct = (t: number) => ((t - s.start) / span) * 100;
 
   return (
-    <details className="tile p-4">
+    // Collapsed by default; the chart only mounts once opened (Recharts can't measure a hidden box).
+    <details className="tile p-4" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="focus-ring title cursor-pointer">Timeline</summary>
       <figure className="mt-3">
         <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -30,11 +38,18 @@ export default function Timeline({ analysis, selected, onSelect }: Props) {
               <span className="inline-block h-3 w-3 rounded-s border-2 border-line bg-glass" /> In the water
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-3 w-1.5 rounded-s bg-ink" /> Ride
+              <span className="inline-block h-3 w-1.5 rounded-s bg-ink" />
+              <span className="inline-block h-3 w-3 rounded-s border-2 border-line bg-glass-strong" /> Ride
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block h-3 w-3 rounded-s border-2 border-on-signal bg-signal" /> {selected ? 'Selected ride' : 'Best ride'}
             </span>
           </span>
         </figcaption>
-        <div className="relative h-12 overflow-hidden rounded-m border-2 border-line bg-paper">
+        <div
+          className="relative h-12 overflow-hidden rounded-m border-2 border-line bg-paper"
+          style={{ marginLeft: PLOT_INSET.left, marginRight: PLOT_INSET.right }}
+        >
           <div
             className="absolute inset-y-0 bg-glass"
             style={{ left: `${pct(s.waterStart)}%`, width: `${pct(s.waterEnd) - pct(s.waterStart)}%` }}
@@ -62,10 +77,12 @@ export default function Timeline({ analysis, selected, onSelect }: Props) {
             );
           })}
         </div>
-        <div className="mono mt-1 flex justify-between text-ink-muted">
-          <span>{fmtClock(s.start)}</span>
-          <span>{fmtClock(s.end)}</span>
-        </div>
+        {open && (
+          <>
+            <p className="body-s mt-4 mb-1 text-ink-muted">Speed ({speedUnit(units)})</p>
+            <SpeedChart analysis={analysis} units={units} selected={selected} onSelect={onSelect} />
+          </>
+        )}
       </figure>
     </details>
   );

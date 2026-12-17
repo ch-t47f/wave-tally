@@ -10,7 +10,6 @@ import { loadSession, updateSession, type StoredSession } from '@/lib/storage';
 import { useUnits } from '@/lib/units';
 import DetectionSettings from './DetectionSettings';
 import { PageLoader, RackUp } from './Loader';
-import SpeedChart from './SpeedChart';
 import ShareSection from './ShareSection';
 import SummaryCards from './SummaryCards';
 import TallyMarks, { TALLY_MAX } from './TallyMarks';
@@ -175,8 +174,7 @@ function SessionDetails({ session }: { session: StoredSession }) {
         }}
       />
 
-      <Timeline analysis={analysis} selected={sel} onSelect={select} />
-      <SpeedChart analysis={analysis} units={units} selected={sel} onSelect={select} />
+      <Timeline analysis={analysis} units={units} selected={sel} onSelect={select} />
 
       <ShareSection analysis={analysis} name={name} units={units} />
     </div>
