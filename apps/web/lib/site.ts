@@ -3,6 +3,6 @@ export const SITE = {
   name: 'Wave Tally',
   url: 'https://wavetally.the47thfloor.com',
   operator: 'The 47th Floor',
-  legalUpdated: '15 December 2026',
+  legalUpdated: '17 December 2026',
   copyrightYear: 2026,
 } as const;

@@ -1,5 +1,5 @@
 import { del, get, set, update } from 'idb-keyval';
-import type { DetectOptions, TrackFormat, TrackPoint } from '@wave-tally/core';
+import type { ConditionsData, DetectOptions, TrackFormat, TrackPoint } from '@wave-tally/core';
 
 /** Sessions live only in this browser (IndexedDB); nothing is uploaded. */
 export interface SessionMeta {
@@ -20,6 +20,8 @@ export interface SessionMeta {
 export interface StoredSession extends SessionMeta {
   points: TrackPoint[];
   options?: Partial<DetectOptions>;
+  /** Tide, swell, wind and temperatures around the session, fetched once and kept. */
+  conditions?: ConditionsData;
 }
 
 /**
@@ -93,7 +95,7 @@ export function loadSession(id: string): Promise<StoredSession | undefined> {
 
 export async function updateSession(
   id: string,
-  patch: Partial<Pick<StoredSession, 'options' | 'waveCount' | 'inWaterS' | 'name' | 'nameFrom'>>,
+  patch: Partial<Pick<StoredSession, 'options' | 'waveCount' | 'inWaterS' | 'name' | 'nameFrom' | 'conditions'>>,
 ): Promise<void> {
   const current = await loadSession(id);
   if (!current) return;

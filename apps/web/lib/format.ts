@@ -59,3 +59,18 @@ export function hoursParts(s: number): [string, string] {
   const m = Math.round(s / 60);
   return m < 60 ? [String(m), 'min'] : [`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, 'h'];
 }
+
+/** Wave or tide height: "0.8 m" or "2.6 ft". */
+export function fmtHeight(m: number, u: Units, digits = 1): string {
+  return u === 'imperial' ? `${(m * 3.28084).toFixed(digits)} ft` : `${m.toFixed(digits)} m`;
+}
+
+/** Temperature: "24 °C" or "75 °F". */
+export function fmtTemp(c: number, u: Units): string {
+  return u === 'imperial' ? `${Math.round((c * 9) / 5 + 32)} °F` : `${Math.round(c)} °C`;
+}
+
+/** Wind speed, rounded: "14 km/h" or "9 mph". */
+export function fmtWind(ms: number, u: Units): string {
+  return `${Math.round(toSpeed(ms, u))} ${speedUnit(u)}`;
+}

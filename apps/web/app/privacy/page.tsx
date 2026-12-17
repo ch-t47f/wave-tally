@@ -103,6 +103,23 @@ export default function PrivacyPage() {
         session details. Their privacy policies apply to those requests.
       </p>
 
+      <h2>Surf conditions</h2>
+      <p>
+        To show the tide, swell, wind and temperatures for a session, your browser sends our server one position (where
+        you caught your waves, rounded to about 100 m) and the session&apos;s start and end times. Our server passes
+        that position and those times to{' '}
+        <a href="https://open-meteo.com/en/terms" target="_blank" rel="noreferrer">
+          Open-Meteo
+        </a>{' '}
+        for weather and swell and, near the US coast, to{' '}
+        <a href="https://tidesandcurrents.noaa.gov/" target="_blank" rel="noreferrer">
+          NOAA
+        </a>{' '}
+        for tide predictions, so those services see our server rather than you. They don&apos;t receive your GPS file
+        or anything else about you. The conditions are then saved with the session in your browser. We don&apos;t
+        store the position or the conditions on our server.
+      </p>
+
       <h2>Hosting and server logs</h2>
       <p>
         Wave Tally is hosted by{' '}

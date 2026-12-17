@@ -8,3 +8,4 @@ export * from './analyze';
 export * from './breaks';
 export * from './strava';
 export * from './cams';
+export * from './conditions';

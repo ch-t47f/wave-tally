@@ -8,6 +8,7 @@ import { browser } from 'react-dom';
 import { fmtClock, fmtDate } from '@/lib/format';
 import { loadSession, updateSession, type StoredSession } from '@/lib/storage';
 import { useUnits } from '@/lib/units';
+import ConditionsSection from './ConditionsSection';
 import DetectionSettings from './DetectionSettings';
 import { PageLoader, RackUp } from './Loader';
 import ShareSection from './ShareSection';
@@ -153,6 +154,8 @@ function SessionDetails({ session }: { session: StoredSession }) {
       )}
 
       <SummaryCards analysis={analysis} units={units} />
+
+      <ConditionsSection sessionId={session.id} stored={session.conditions} analysis={analysis} units={units} />
 
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <SessionMap analysis={analysis} units={units} selected={sel} onSelect={select} />

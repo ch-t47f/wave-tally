@@ -11,7 +11,8 @@
     "test": "npm test -w @wave-tally/core",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "sync-design": "D=design/wave-tally-design-system && cp $D/tokens.css apps/web/app/tokens.css && cp $D/assets/logos/wave-tally-stamp.svg $D/assets/logos/wave-tally-stamp-reverse.svg apps/web/public/brand/ && cp $D/assets/logos/wave-tally-app-icon.svg apps/web/app/icon.svg",
-    "build-breaks": "node scripts/build-breaks.mjs"
+    "build-breaks": "node scripts/build-breaks.mjs",
+    "build-tide-stations": "node scripts/build-tide-stations.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.3"
