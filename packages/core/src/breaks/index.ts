@@ -67,8 +67,17 @@ export function nearestBreak(
     }
   }
   if (!best || bestD > Math.max(atDistanceM, nearDistanceM)) return undefined;
-  const [name, region, town, lat, lon] = best;
-  return { name, region, ...(town ? { town } : {}), lat, lon, distanceM: bestD, near: bestD > atDistanceM };
+  const [name, region, town, lat, lon, surflineId] = best;
+  return {
+    name,
+    region,
+    ...(town ? { town } : {}),
+    lat,
+    lon,
+    ...(surflineId ? { surflineId } : {}),
+    distanceM: bestD,
+    near: bestD > atDistanceM,
+  };
 }
 
 /** What to call a session at (or near) a break: "The Hook", or "Near Anderson Street". */

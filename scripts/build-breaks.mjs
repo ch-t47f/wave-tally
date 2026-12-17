@@ -4,7 +4,8 @@
  *
  *   npm run build-breaks [-- path/to/spots.csv]
  *
- * Expected columns: Spot, Surfline region, Town or area, County, Latitude, Longitude, ...
+ * Expected columns: Spot, Surfline region, Town or area, County, Latitude, Longitude, and optionally
+ * Surfline spot ID (used to link sessions to the spot's cams).
  * The CSV itself stays out of the repo (see .gitignore); only the generated file is committed.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -55,6 +56,7 @@ const col = (name) => {
   return i;
 };
 const [iName, iRegion, iTown, iLat, iLon] = ['Spot', 'Surfline region', 'Town or area', 'Latitude', 'Longitude'].map(col);
+const iSpotId = header.findIndex((h) => h.trim().toLowerCase() === 'surfline spot id');
 
 const breaks = rows.map((r, n) => {
   const name = r[iName].trim();
@@ -63,7 +65,13 @@ const breaks = rows.map((r, n) => {
   if (!name || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
     throw new Error(`Bad row ${n + 2}: ${r.join(',')}`);
   }
-  return [name, r[iRegion].trim(), r[iTown].trim(), lat, lon];
+  const row = [name, r[iRegion].trim(), r[iTown].trim(), lat, lon];
+  const spotId = iSpotId >= 0 ? r[iSpotId]?.trim() : '';
+  if (spotId) {
+    if (!/^[0-9a-f]{24}$/.test(spotId)) throw new Error(`Bad Surfline spot ID on row ${n + 2}: ${spotId}`);
+    row.push(spotId);
+  }
+  return row;
 });
 
 const lines = breaks.map((b) => `  ${JSON.stringify(b)},`).join('\n');

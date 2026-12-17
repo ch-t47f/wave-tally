@@ -7,3 +7,4 @@ export * from './stats';
 export * from './analyze';
 export * from './breaks';
 export * from './strava';
+export * from './cams';
