@@ -14,3 +14,10 @@ design/
 
 # Raw surf-spot lists stay local; scripts/build-breaks.mjs turns them into packages/core/src/breaks/.
 *_spots.csv
+*_cams.csv
+surf_spots/
+# Real surf sessions (GPS tracks, videos) reveal where you surf and live; keep them local.
+surf_sessions/
+packages/core/fixtures/*.gpx
+packages/core/fixtures/*.tcx
+packages/core/fixtures/*.fit
