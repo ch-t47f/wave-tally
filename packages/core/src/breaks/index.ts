@@ -7,6 +7,7 @@ import type { BreakMatch, BreakRow } from './types';
 export type { BreakMatch, BreakRow } from './types';
 export { CALIFORNIA_BREAKS } from './california';
 export { EXTRA_BREAKS } from './extra';
+export { CALIFORNIA_CAMS } from './california-cams';
 
 /** Every break we know about. */
 export const BREAKS: readonly BreakRow[] = [...CALIFORNIA_BREAKS, ...EXTRA_BREAKS];

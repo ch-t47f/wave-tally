@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BREAKS,
+  CALIFORNIA_CAMS,
   camRewinds,
   nearestBreak,
   REWIND_LEAD_S,
@@ -32,6 +33,21 @@ describe('surfline links', () => {
       'https://www.surfline.com/share/surf-report/swami-s/5842041f4e65fad6a77088b4/rewind' +
         '?currentTimestamp=1797372000000&camId=5834a1203421b20545c4b590',
     );
+  });
+
+  it('has the generated California cam list, plus Kaisers', () => {
+    const ca = Object.keys(CALIFORNIA_CAMS);
+    expect(ca).toHaveLength(132);
+    expect(Object.values(CALIFORNIA_CAMS).reduce((n, s) => n + s.cams.length, 0)).toBe(277);
+    for (const id of ca) expect(SURFLINE_CAMS[id]!.timeZone).toBe('America/Los_Angeles');
+    expect(SURFLINE_CAMS['5842041f4e65fad6a7708b38']!.timeZone).toBe('Pacific/Honolulu');
+    // Malibu First Point: 4 cams, its main cam first.
+    expect(SURFLINE_CAMS['584204214e65fad6a7709b9f']!.cams.map((c) => c.id)).toEqual([
+      '5a2039099c7bba001b256977',
+      '649f9eff93dac4bf1090995a',
+      '58349c1fe411dc743a5d52ad',
+      '5a32cb64eb1f33000fe276a7',
+    ]);
   });
 
   it('only lists cams for spots that exist in the break data', () => {
